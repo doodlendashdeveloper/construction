@@ -26,6 +26,7 @@ class MediaController extends Controller
 
         return view('media.index', [
             'mediaItems' => MediaAttachment::with('site', 'dailyLog', 'siteRequest', 'user')
+                ->where('media_type', '!=', 'pdf')
                 ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
                 ->latest()->get(),
             'sites' => $user->visibleSites(),

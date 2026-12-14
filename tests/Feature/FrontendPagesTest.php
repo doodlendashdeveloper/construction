@@ -410,6 +410,36 @@ test('video media uploads store raw base64 payload', function (): void {
         ->assertHeader('content-disposition', 'inline; filename="site-walkthrough.mp4"');
 });
 
+test('media gallery excludes pdf documents', function (): void {
+    $pdf = MediaAttachment::create([
+        'site_id' => 1,
+        'user_id' => auth()->id(),
+        'filename' => 'structural-drawings.pdf',
+        'mime_type' => 'application/pdf',
+        'media_type' => 'pdf',
+        'size_bytes' => 1024,
+        'data' => base64_encode('%PDF-1.4 fake'),
+    ]);
+
+    $photo = MediaAttachment::create([
+        'site_id' => 1,
+        'user_id' => auth()->id(),
+        'filename' => 'site-photo.jpg',
+        'mime_type' => 'image/jpeg',
+        'media_type' => 'photo',
+        'size_bytes' => 2048,
+        'data' => base64_encode('fake-image'),
+    ]);
+
+    $this->get(route('media.index'))
+        ->assertOk()
+        ->assertViewHas('mediaItems', function ($items) use ($pdf, $photo): bool {
+            $ids = $items->modelKeys();
+
+            return ! in_array($pdf->id, $ids, true) && in_array($photo->id, $ids, true);
+        });
+});
+
 test('demand create update and delete with line items', function (): void {
     $this->post(route('demands.store'), [
         'site_id' => 1,

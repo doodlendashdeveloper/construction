@@ -496,6 +496,52 @@ test('utilization create update and delete with line items', function (): void {
     $this->assertDatabaseMissing('utilizations', ['id' => $utilization->id]);
 });
 
+test('site manager can create demand and utilization without submitting status', function (): void {
+    $siteManager = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $this->actingAs($siteManager);
+
+    // SM form hides status/payment fields entirely — none are submitted
+    $this->post(route('demands.store'), [
+        'site_id' => 1,
+        'date' => '2026-12-14',
+        'amount' => 50000,
+        'description' => 'SM demand without status field',
+        'items' => [
+            ['head' => 'Cement', 'vendor' => 'Maple', 'rate' => 1000, 'quantity' => 50],
+        ],
+    ])->assertSessionDoesntHaveErrors();
+
+    $demand = Demand::where('description', 'SM demand without status field')->firstOrFail();
+    expect($demand->status)->toBe('pending');
+    expect($demand->approved_amount)->toBeNull();
+    expect((float) $demand->wallet_amount)->toBe(0.0);
+    expect($demand->payment_mode)->toBeNull();
+
+    $approvedDemand = Demand::create([
+        'code' => 'DEM-TEST-01',
+        'project_id' => $demand->project_id,
+        'site_id' => 1,
+        'date' => '2026-12-01',
+        'amount' => 100000,
+        'approved_amount' => 100000,
+        'status' => 'approved',
+        'created_by_user_id' => $siteManager->id,
+    ]);
+
+    $this->post(route('utilizations.store'), [
+        'demand_id' => $approvedDemand->id,
+        'date' => '2026-12-14',
+        'total_amount' => 10000,
+        'description' => 'SM utilization without status field',
+        'items' => [
+            ['head' => 'Cement', 'vendor' => 'Maple', 'rate' => 1000, 'quantity' => 10],
+        ],
+    ])->assertSessionDoesntHaveErrors();
+
+    $utilization = Utilization::where('description', 'SM utilization without status field')->firstOrFail();
+    expect($utilization->status)->toBe('pending');
+});
+
 test('phase timeline create update and delete', function (): void {
     $this->post(route('timelines.store'), [
         'site_id' => 1,

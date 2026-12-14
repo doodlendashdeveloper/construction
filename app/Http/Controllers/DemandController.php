@@ -320,7 +320,7 @@ class DemandController extends Controller
             'wallet_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_mode' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'status' => ['required', 'string', 'in:pending,approved,rejected,closed'],
+            'status' => ['nullable', 'string', 'in:pending,approved,rejected,closed'],
             'items' => ['nullable', 'array'],
             'items.*.head' => ['required', 'string', 'max:190'],
             'items.*.vendor' => ['nullable', 'string', 'max:190'],

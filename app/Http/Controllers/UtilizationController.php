@@ -255,7 +255,7 @@ class UtilizationController extends Controller
             'date' => ['required', 'date'],
             'total_amount' => ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'status' => ['required', 'string', 'in:pending,approved,rejected,closed'],
+            'status' => ['nullable', 'string', 'in:pending,approved,rejected,closed'],
             'items' => ['nullable', 'array'],
             'items.*.head' => ['required', 'string', 'max:190'],
             'items.*.vendor' => ['nullable', 'string', 'max:190'],

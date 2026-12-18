@@ -52,6 +52,14 @@
             <option value="delay">Has delays</option>
             <option value="active">Work in progress</option>
         </select>
+        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+            <button type="button" class="btn btn-light border active" id="viewCardsBtn" title="Card view">
+                <i class="bi bi-grid-3x3-gap"></i> <span class="d-none d-md-inline">Cards</span>
+            </button>
+            <button type="button" class="btn btn-light border" id="viewMatrixBtn" title="Matrix view">
+                <i class="bi bi-table"></i> <span class="d-none d-md-inline">Matrix</span>
+            </button>
+        </div>
         <span class="text-muted small ms-auto" id="siteStageCount"></span>
     </div>
 </div>
@@ -113,6 +121,65 @@
     </div>
 </div>
 
+{{-- Compact Matrix View — all sites x all stages at a glance --}}
+@php
+    $matrixStages = collect(\App\Models\SiteStage::configuredStages())
+        ->sortBy('order')
+        ->map(fn (array $meta, string $key): array => ['key' => $key, 'label' => $meta['label']])
+        ->values();
+@endphp
+
+<div class="od-card d-none" id="stageMatrixView">
+    <div class="od-card-body p-0">
+        <div class="od-table-wrap">
+            <table class="table od-table mb-0">
+                <thead>
+                    <tr>
+                        <th style="min-width: 200px;">Site</th>
+                        @foreach($matrixStages as $mStage)
+                            <th class="text-center" style="min-width: 90px;" title="{{ $mStage['label'] }}">{{ $mStage['label'] }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($siteStageCards as $siteCard)
+                        @php
+                            $stageByKey = collect($siteCard['stages'])->keyBy('key');
+                        @endphp
+                        <tr data-matrix-row
+                            data-search="{{ strtolower($siteCard['site_name'] . ' ' . $siteCard['site_code'] . ' ' . $siteCard['project_name']) }}"
+                            data-delay="{{ $siteCard['delay_count'] > 0 ? '1' : '0' }}"
+                            data-active="{{ $siteCard['active_count'] > 0 ? '1' : '0' }}">
+                            <td>
+                                <div class="fw-semibold">{{ $siteCard['site_name'] }}</div>
+                                <div class="text-muted small">
+                                    <span class="font-mono-code">{{ $siteCard['site_code'] }}</span> &middot; {{ $siteCard['project_name'] }}
+                                </div>
+                            </td>
+                            @foreach($matrixStages as $mStage)
+                                @php $st = $stageByKey->get($mStage['key']); @endphp
+                                <td class="text-center align-middle" style="min-width: 90px;">
+                                    @if($st)
+                                        <x-status-badge :status="$st['status']" />
+                                        <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                            {{ $st['progress'] }}%
+                                            @if($st['is_overdue'])
+                                                <span class="text-danger fw-semibold">+{{ $st['delay_days'] }}d</span>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <span class="text-muted">&mdash;</span>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 {{-- Stage Transition History --}}
 <x-card title="Stage Transition History" subtitle="Immutable audit log of stage status and completion updates" :noPadding="true">
     <div class="od-table-wrap">
@@ -168,21 +235,34 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleAllBtn = document.getElementById('toggleAllSites');
     const cards = Array.from(document.querySelectorAll('.site-stage-card'));
     const emptyEl = document.getElementById('siteStageEmpty');
+    const siteStageList = document.getElementById('siteStageList');
+    const matrixView = document.getElementById('stageMatrixView');
+    const matrixRows = Array.from(document.querySelectorAll('#stageMatrixView tbody tr[data-matrix-row]'));
+    const viewCardsBtn = document.getElementById('viewCardsBtn');
+    const viewMatrixBtn = document.getElementById('viewMatrixBtn');
+    let viewMode = 'cards';
 
-    const applyFilters = () => {
+    const matchesFilters = (el) => {
         const term = (searchInput?.value || '').trim().toLowerCase();
         const filter = filterSelect?.value || '';
+        const matchesTerm = !term || (el.getAttribute('data-search') || '').includes(term);
+        const matchesFilter = !filter || el.getAttribute('data-' + filter) === '1';
+        return matchesTerm && matchesFilter;
+    };
+
+    const applyFilters = () => {
         let visible = 0;
 
         cards.forEach((card) => {
-            const haystack = card.getAttribute('data-search') || '';
-            const matchesTerm = !term || haystack.includes(term);
-            const matchesFilter = !filter || card.getAttribute('data-' + filter) === '1';
-            const show = matchesTerm && matchesFilter;
+            const show = matchesFilters(card);
             card.classList.toggle('d-none', !show);
             if (show) {
                 visible += 1;
             }
+        });
+
+        matrixRows.forEach((row) => {
+            row.classList.toggle('d-none', !matchesFilters(row));
         });
 
         if (emptyEl) {
@@ -192,6 +272,19 @@ document.addEventListener('DOMContentLoaded', function() {
             countEl.textContent = visible + ' of ' + cards.length + ' sites';
         }
     };
+
+    const setView = (mode) => {
+        viewMode = mode;
+        const isCards = mode === 'cards';
+        siteStageList?.classList.toggle('d-none', !isCards);
+        matrixView?.classList.toggle('d-none', isCards);
+        toggleAllBtn?.classList.toggle('d-none', !isCards);
+        viewCardsBtn?.classList.toggle('active', isCards);
+        viewMatrixBtn?.classList.toggle('active', !isCards);
+    };
+
+    viewCardsBtn?.addEventListener('click', () => setView('cards'));
+    viewMatrixBtn?.addEventListener('click', () => setView('matrix'));
 
     searchInput?.addEventListener('input', applyFilters);
     filterSelect?.addEventListener('change', applyFilters);

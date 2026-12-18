@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DailyLog;
 use App\Models\Demand;
 use App\Models\PhaseTimeline;
+use App\Models\Project;
 use App\Models\Site;
 use App\Models\SiteRequest;
 use App\Models\SiteStage;
@@ -101,6 +102,9 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'stats' => $stats,
             'charts' => OperationalCharts::all($siteIds),
+            'recentProjects' => Project::withCount('sites')->withAvg('sites', 'progress')
+                ->when($projectIds !== null, fn ($q) => $q->whereIn('id', $projectIds))
+                ->latest()->limit(5)->get(),
             'siteSummaries' => Site::with('project', 'stages')
                 ->when($siteIds !== null, fn ($q) => $q->whereIn('sites.id', $siteIds))
                 ->orderByDesc('progress')->limit(10)->get(),

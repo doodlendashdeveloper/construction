@@ -7,6 +7,7 @@ use App\Models\PhaseTimeline;
 use App\Models\Project;
 use App\Models\Site;
 use App\Models\SiteRequest;
+use App\Models\SiteStage;
 use App\Models\Utilization;
 
 /**
@@ -38,6 +39,8 @@ class DashboardStats
                 ->orWhereColumn('actual_end_date', '>', 'approved_end_date');
         })->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds));
 
+        $stageQuery = SiteStage::when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds));
+
         return [
             'total_projects' => Project::when($projectIds !== null, fn ($q) => $q->whereIn('id', $projectIds))->count(),
             'total_sites' => Site::when($siteIds !== null, fn ($q) => $q->whereIn('id', $siteIds))->count(),
@@ -55,6 +58,8 @@ class DashboardStats
                 ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))->count(),
             'utilizations_total_formatted' => 'PKR '.number_format($utilizedTotal),
             'utilization_rate' => $demandBase > 0 ? round(($utilizedTotal / $demandBase) * 100, 1) : 0,
+            'pending_stages' => (clone $stageQuery)->whereIn('status', ['not_started', 'in_progress', 'under_review'])->count(),
+            'completed_stages' => (clone $stageQuery)->whereIn('status', ['completed', 'approved'])->count(),
         ];
     }
 }

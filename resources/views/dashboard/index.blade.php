@@ -426,49 +426,49 @@
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3">
         <x-stat-card
-            label="Pending Site Requests"
-            :value="$stats['pending_requests'] ?? 0"
-            icon="bi-inbox"
-            tone="amber"
-        >
-            <x-slot:meta>
-                <a href="{{ route('requests.index') }}" class="text-decoration-none {{ ($canApprove ?? false) ? 'text-primary' : 'text-warning' }} fw-semibold">{{ ($canApprove ?? false) ? 'Open HOD approval queue' : 'View pending requests' }} &rarr;</a>
-            </x-slot:meta>
-        </x-stat-card>
-    </div>
-    <div class="col-6 col-xl-3">
-        <x-stat-card
-            label="Delayed Phases"
-            :value="$stats['delayed_phases'] ?? 0"
-            icon="bi-exclamation-triangle"
-            tone="coral"
-        >
-            <x-slot:meta>
-                <a href="{{ route('timelines.index') }}" class="text-decoration-none text-danger fw-semibold">Review variance schedule &rarr;</a>
-            </x-slot:meta>
-        </x-stat-card>
-    </div>
-    <div class="col-6 col-xl-3">
-        <x-stat-card
-            label="Projects / Sites"
-            :value="($stats['total_projects'] ?? 0) . ' / ' . ($stats['total_sites'] ?? 0)"
-            icon="bi-buildings"
+            label="Total Projects"
+            :value="$stats['total_projects'] ?? 0"
+            icon="bi-folder2-open"
             tone="primary"
         >
             <x-slot:meta>
-                <span class="text-success fw-semibold">{{ $stats['active_sites'] ?? 0 }} active</span> operational sites
+                <span class="text-success fw-semibold">{{ $stats['active_sites'] ?? 0 }} active sites</span>
             </x-slot:meta>
         </x-stat-card>
     </div>
     <div class="col-6 col-xl-3">
         <x-stat-card
-            label="Avg. Site Completion"
+            label="Overall Progress"
             :value="($stats['avg_completion'] ?? 0) . '%'"
             icon="bi-speedometer2"
             tone="success"
         >
             <x-slot:meta>
                 Across active construction phases
+            </x-slot:meta>
+        </x-stat-card>
+    </div>
+    <div class="col-6 col-xl-3">
+        <x-stat-card
+            label="Pending Stages"
+            :value="$stats['pending_stages'] ?? 0"
+            icon="bi-arrow-repeat"
+            tone="info"
+        >
+            <x-slot:meta>
+                In progress or under review
+            </x-slot:meta>
+        </x-stat-card>
+    </div>
+    <div class="col-6 col-xl-3">
+        <x-stat-card
+            label="Completed Stages"
+            :value="$stats['completed_stages'] ?? 0"
+            icon="bi-check2-circle"
+            tone="success"
+        >
+            <x-slot:meta>
+                Across all sites
             </x-slot:meta>
         </x-stat-card>
     </div>
@@ -511,6 +511,61 @@
                 <span class="fw-semibold text-success">{{ $stats['utilization_rate'] ?? 0 }}%</span> of approved demand funds
             </x-slot:meta>
         </x-stat-card>
+    </div>
+</div>
+
+{{-- Recent Projects List --}}
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <x-card title="Recent Projects" subtitle="Latest construction projects and their progress" :noPadding="true">
+            <x-slot:actions>
+                <a href="{{ route('projects.index') }}" class="btn btn-sm btn-light border">View All Projects</a>
+            </x-slot:actions>
+            <div class="od-table-wrap">
+                <table class="table od-table">
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Progress</th>
+                            <th>Start Date</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($recentProjects as $project)
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $project['name'] }}</div>
+                                    <div class="text-muted small font-mono-code">{{ $project['code'] }}</div>
+                                </td>
+                                <td><span class="od-badge od-badge-neutral">{{ \Illuminate\Support\Str::headline($project['department'] ?? 'N/A') }}</span></td>
+                                <td><x-status-badge :status="$project['status']" /></td>
+                                <td style="min-width: 120px;">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div class="progress-bar bg-primary" style="width: {{ round($project['sites_avg_progress'] ?? 0) }}%"></div>
+                                        </div>
+                                        <span class="small fw-semibold tabular-nums">{{ round($project['sites_avg_progress'] ?? 0) }}%</span>
+                                    </div>
+                                </td>
+                                <td class="text-muted small">{{ $project['start_date'] }}</td>
+                                <td class="text-end">
+                                    <a href="{{ route('projects.show', $project['id']) }}" class="btn btn-sm btn-light border">View</a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6">
+                                    <x-empty-state icon="bi-folder2-open" title="No projects yet" description="Create a construction project to get started." />
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </x-card>
     </div>
 </div>
 

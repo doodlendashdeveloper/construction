@@ -65,23 +65,41 @@ class MediaStore
     }
 
     /**
+     * Raise per-request limits before writing large base64 media payloads.
+     * max_allowed_packet is set at SESSION scope: SET GLOBAL requires SUPER
+     * (unavailable on shared/staging hosts) while SET SESSION works for any
+     * user and can exceed the global value for this connection only.
+     */
+    public static function prepareConnection(): void
+    {
+        // Base64 media payloads can reach tens of MB; raise the limit for this request only.
+        ini_set('memory_limit', '512M');
+
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
+        try {
+            DB::statement('SET GLOBAL max_allowed_packet = 67108864');
+        } catch (\Throwable) {
+            // Without privileges the session-level raise below still applies.
+        }
+
+        try {
+            DB::statement('SET SESSION max_allowed_packet = 67108864');
+        } catch (\Throwable) {
+            // Without privileges the insert will fail cleanly instead of corrupting the session.
+        }
+    }
+
+    /**
      * Persist all validated media_base64 payloads from the request.
      *
      * @param  array<string, mixed>  $context
      */
     public static function persistUploads(Request $request, array $context): int
     {
-        // Base64 media payloads can reach tens of MB; raise the limit for this request only.
-        ini_set('memory_limit', '512M');
-
-        // WAMP's default max_allowed_packet (1M) rejects large media rows; raise it server-wide for this session's work.
-        if (DB::connection()->getDriverName() === 'mysql') {
-            try {
-                DB::statement('SET GLOBAL max_allowed_packet = 67108864');
-            } catch (\Throwable) {
-                // Without privileges the insert will fail cleanly instead of corrupting the session.
-            }
-        }
+        self::prepareConnection();
 
         $stored = 0;
 
@@ -153,6 +171,7 @@ class MediaStore
             'video/webm' => 'webm',
             'video/quicktime' => 'mov',
             'application/pdf' => 'pdf',
+            'application/octet-stream' => 'bin',
             default => 'jpg',
         };
     }

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Demand;
 use App\Models\PhaseTimeline;
 use App\Models\Site;
+use App\Models\SiteStage;
 use App\Models\Utilization;
 use App\Models\UtilizationItem;
 use Illuminate\Support\Carbon;
@@ -75,14 +76,10 @@ class OperationalCharts
      */
     public static function stageDistribution(?array $siteIds = null): array
     {
-        $order = ['2D Design', '3D Design', 'Bill of Quantities (BOQ)', 'Construction', 'Completed', 'Not Started'];
         $palette = [
-            '2D Design' => '#06b6d4',
-            '3D Design' => '#8b5cf6',
-            'Bill of Quantities (BOQ)' => '#f59e0b',
-            'Construction' => '#14b8a6',
-            'Completed' => '#10b981',
-            'Not Started' => '#cbd5e1',
+            '#06b6d4', '#8b5cf6', '#f59e0b', '#78716c', '#eab308',
+            '#a8a29e', '#84cc16', '#ec4899', '#0ea5e9', '#6366f1',
+            '#10b981', '#cbd5e1', '#94a3b8',
         ];
 
         $counts = [];
@@ -93,9 +90,25 @@ class OperationalCharts
                 $counts[$label] = ($counts[$label] ?? 0) + 1;
             });
 
+        // Order follows the configured lifecycle stages, then fallbacks.
+        $order = array_merge(
+            array_column(SiteStage::configuredStages(), 'label'),
+            ['Completed', 'Not Started'],
+        );
+
         $labels = array_values(array_intersect($order, array_keys($counts)));
+        // Append any labels outside the configured set (e.g. orphan stages).
+        foreach (array_keys($counts) as $label) {
+            if (! in_array($label, $labels, true)) {
+                $labels[] = $label;
+            }
+        }
+
         $values = array_map(fn (string $label): int => $counts[$label] ?? 0, $labels);
-        $colors = array_map(fn (string $label): string => $palette[$label] ?? '#94a3b8', $labels);
+        $colors = $labels === [] ? [] : array_map(
+            fn (string $label): string => $palette[array_search($label, $labels, true) % count($palette)],
+            $labels,
+        );
 
         return [
             'labels' => $labels,

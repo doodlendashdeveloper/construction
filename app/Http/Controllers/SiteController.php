@@ -72,7 +72,7 @@ class SiteController extends Controller
         return view('sites.show', [
             'site' => $site,
             'canManage' => $request->user()->canManageProjects(),
-            'siteStages' => $site->stages->map(static fn (SiteStage $stage): array => [
+            'siteStages' => $site->activeStages()->map(static fn (SiteStage $stage): array => [
                 'stage_id' => $stage->id,
                 'key' => $stage->stage,
                 'label' => $stage->label,
@@ -87,6 +87,8 @@ class SiteController extends Controller
                 'delay_days' => $stage->delay_days,
                 'delay_reason' => $stage->delay_reason,
                 'delay_acknowledged_at' => $stage->delay_acknowledged_at?->toDateTimeString(),
+                'can_update' => $request->user()->canUpdateStage($stage->stage),
+                'can_approve' => $request->user()->canApproveStage($stage->stage),
             ])->all(),
             'siteLogs' => $site->dailyLogs->take(5),
             'siteTimelines' => $site->timelines,
@@ -107,10 +109,17 @@ class SiteController extends Controller
         $site->ensureStages();
         $site->load('stages');
 
+        $actor = $request->user();
+        $assignableRoles = $actor->canAssignTeam()
+            ? ['Architect', 'Site Manager']
+            : ['Site Manager'];
+
         return view('sites.edit', [
             'site' => $site,
             'users' => User::orderBy('name')->get(['id', 'name', 'role']),
-            'stageDurations' => $site->stages->pluck('planned_duration_days', 'stage')->all(),
+            'assignableUsers' => User::whereIn('role', $assignableRoles)->orderBy('name')->get(['id', 'name', 'role']),
+            'assigneeIds' => $site->assignees()->pluck('users.id')->all(),
+            'stageDurations' => $site->activeStages()->pluck('planned_duration_days', 'stage')->all(),
         ]);
     }
 
@@ -135,6 +144,8 @@ class SiteController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'stage_durations' => ['nullable', 'array'],
             'stage_durations.*' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'assignee_ids' => ['nullable', 'array'],
+            'assignee_ids.*' => ['integer', 'exists:users,id'],
         ]);
 
         if ($validator->fails()) {
@@ -150,6 +161,21 @@ class SiteController extends Controller
                     ->map(fn ($days) => $days !== null && $days !== '' ? (int) $days : null)
                     ->all();
                 $site->syncStageDurations($durations);
+            }
+
+            // Sync site assignees, restricted by the actor's role:
+            // PMs may only assign Site Managers; Director/Admin may also assign Architects.
+            if ($request->has('assignee_ids')) {
+                $allowedRoles = $request->user()->canAssignTeam()
+                    ? ['Architect', 'Site Manager']
+                    : ['Site Manager'];
+
+                $assigneeIds = User::whereIn('id', $request->input('assignee_ids', []))
+                    ->whereIn('role', $allowedRoles)
+                    ->pluck('id')
+                    ->all();
+
+                $site->assignees()->sync($assigneeIds);
             }
 
             return redirect()

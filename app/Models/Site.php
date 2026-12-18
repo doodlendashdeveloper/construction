@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Site extends Model
 {
@@ -92,7 +93,8 @@ class Site extends Model
     }
 
     /**
-     * Ensure the four default lifecycle stages exist for this site.
+     * Ensure every configured lifecycle stage exists for this site and that
+     * phase_key stays in sync with the current phase configuration.
      *
      * @param  array<string, int>|null  $durations  Optional map of stage key => planned_duration_days
      */
@@ -104,17 +106,79 @@ class Site extends Model
             if (! in_array($key, $existing, true)) {
                 $this->stages()->create([
                     'stage' => $key,
+                    'phase_key' => $meta['phase'],
                     'label' => $meta['label'],
                     'stage_order' => $meta['order'],
                     'status' => 'not_started',
                     'progress' => 0,
                     'planned_duration_days' => $durations[$key] ?? null,
                 ]);
+            } else {
+                $this->stages()
+                    ->where('stage', $key)
+                    ->where(fn ($q) => $q->whereNull('phase_key')->orWhere('phase_key', '!=', $meta['phase']))
+                    ->update(['phase_key' => $meta['phase']]);
             }
         }
 
         $this->unsetRelation('stages');
         $this->load('stages');
+    }
+
+    /**
+     * Stage rows that belong to the currently configured lifecycle —
+     * excludes orphaned rows from removed/reconfigured stages.
+     *
+     * @return Collection<int, SiteStage>
+     */
+    public function activeStages(): Collection
+    {
+        $stages = $this->relationLoaded('stages') ? $this->stages : $this->stages()->get();
+        $keys = array_keys(SiteStage::configuredStages());
+
+        return $stages->whereIn('stage', $keys)->values();
+    }
+
+    /**
+     * Recalculate site progress as the equal-weight average of phase
+     * progresses (each phase = average of its member stages).
+     */
+    public function recalculateProgress(): void
+    {
+        $stages = $this->activeStages();
+        $phaseProgress = [];
+
+        foreach (SiteStage::configuredPhases() as $phase) {
+            $memberKeys = array_column($phase['stages'], 'key');
+            $member = $stages->whereIn('stage', $memberKeys);
+
+            if ($member->isNotEmpty()) {
+                $phaseProgress[] = (float) $member->avg('progress');
+            }
+        }
+
+        $progress = $phaseProgress === [] ? 0 : (int) round(array_sum($phaseProgress) / count($phaseProgress));
+
+        if ((int) $this->progress !== $progress) {
+            $this->forceFill(['progress' => $progress])->save();
+        }
+    }
+
+    /**
+     * Average progress of the stages inside a phase (0-100), or null when
+     * the phase has no stage rows on this site.
+     */
+    public function phaseProgress(string $phaseKey): ?float
+    {
+        $phase = collect(SiteStage::configuredPhases())->firstWhere('key', $phaseKey);
+
+        if ($phase === null) {
+            return null;
+        }
+
+        $member = $this->activeStages()->whereIn('stage', array_column($phase['stages'], 'key'));
+
+        return $member->isEmpty() ? null : (float) $member->avg('progress');
     }
 
     /**
@@ -181,7 +245,7 @@ class Site extends Model
     protected function currentStageLabel(): Attribute
     {
         return Attribute::get(function (): string {
-            $stages = $this->relationLoaded('stages') ? $this->stages : $this->stages()->get();
+            $stages = $this->activeStages();
 
             if ($stages->isEmpty()) {
                 return 'Not Started';
@@ -190,6 +254,21 @@ class Site extends Model
             $current = $stages->first(fn (SiteStage $stage): bool => $stage->status !== 'completed');
 
             return $current?->label ?? 'Completed';
+        });
+    }
+
+    protected function currentPhaseLabel(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            $stages = $this->activeStages();
+
+            if ($stages->isEmpty()) {
+                return null;
+            }
+
+            $current = $stages->first(fn (SiteStage $stage): bool => $stage->status !== 'completed') ?? $stages->last();
+
+            return $current ? SiteStage::phaseForStage($current->stage)['label'] ?? null : null;
         });
     }
 }

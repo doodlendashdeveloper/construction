@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Planning & Workflow"
     title="Construction Stages"
-    subtitle="Track design, BOQ, and construction stages across sites — delays are flagged automatically."
+    subtitle="Track lifecycle phases and stages across sites — delays are flagged automatically."
     :count="count($siteStageCards)"
     :breadcrumbs="[['label' => 'Construction Stages']]"
 >
@@ -14,9 +14,11 @@
         <button type="button" class="btn btn-light border" id="toggleAllSites">
             <i class="bi bi-arrows-expand"></i> <span>Expand All</span>
         </button>
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#stageProgressModal">
-            <i class="bi bi-pencil-square"></i> Update Stage Progress
-        </button>
+        @if(auth()->user()->canUpdateAnyStage())
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#stageProgressModal">
+                <i class="bi bi-pencil-square"></i> Update Stage Progress
+            </button>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -77,7 +79,7 @@
                             <span class="badge bg-info text-dark">{{ $siteCard['active_count'] }} active</span>
                         @endif
                     </h2>
-                    <div class="text-muted small">ERP Project: {{ $siteCard['project_name'] }}</div>
+                    <div class="text-muted small">Project: {{ $siteCard['project_name'] }}</div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('sites.show', $siteCard['site_id']) }}" class="btn btn-sm btn-light border">Open Site</a>

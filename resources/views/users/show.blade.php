@@ -43,7 +43,7 @@
                 <dt class="col-5 text-muted">Full Name</dt>
                 <dd class="col-7 fw-semibold mb-0">{{ $user['name'] }}</dd>
 
-                <dt class="col-5 text-muted">ERP User ID</dt>
+                <dt class="col-5 text-muted">Employee ID</dt>
                 <dd class="col-7 font-mono-code mb-0">{{ $user['erp_user_id'] }}</dd>
 
                 <dt class="col-5 text-muted">Email</dt>

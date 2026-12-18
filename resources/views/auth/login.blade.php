@@ -18,13 +18,13 @@
             <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3"
                  style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); font-size: 0.75rem; color: #e2e8f0;">
                 <i class="bi bi-shield-check text-info"></i>
-                <span>Central ERP Integrated Portal</span>
+                <span>Construction Operations Portal</span>
             </div>
             <h1 class="display-6 fw-bold text-white mb-3" style="letter-spacing: -0.025em; line-height: 1.2;">
                 Precision Control Across <br/> Every Construction Site
             </h1>
             <p class="mb-4" style="color: #cbd5e1; max-width: 460px; font-size: 0.9375rem;">
-                Track 2D/3D design, BOQ, daily field logs, phase timelines, and ERP-linked demands &amp; utilizations from a unified workspace.
+                Track 2D/3D design, BOQ, daily field logs, phase timelines, and site demands &amp; spending from a unified workspace.
             </p>
 
             {{-- Architectural / Structural Highlights --}}
@@ -82,7 +82,7 @@
             <div class="mb-4">
                 <div class="od-page-pretitle">Account Access</div>
                 <h2 class="h4 fw-bold mb-1">Welcome Back</h2>
-                <p class="text-muted small mb-0">Sign in with your Central ERP credentials to continue.</p>
+                <p class="text-muted small mb-0">Sign in with your company credentials to continue.</p>
             </div>
 
             @php
@@ -115,7 +115,7 @@
                         <label for="password" class="form-label required mb-0">Password</label>
                         <a href="#forgot-password"
                            class="small text-decoration-none fw-medium"
-                           onclick="event.preventDefault(); window.odToast?.('Password resets are managed via Central ERP IT Admin.', 'primary');">
+                           onclick="event.preventDefault(); window.odToast?.('Password resets are managed by your system administrator.', 'primary');">
                             Forgot password?
                         </a>
                     </div>
@@ -136,7 +136,7 @@
                         <input class="form-check-input" type="checkbox" name="remember" id="remember" @checked(old('remember'))>
                         <label class="form-check-label small text-secondary" for="remember">Keep me signed in</label>
                     </div>
-                    <span class="small text-muted">Central ERP SSO</span>
+                    <span class="small text-muted">Company SSO</span>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-lg w-100 py-2" data-loading-text="Signing in...">

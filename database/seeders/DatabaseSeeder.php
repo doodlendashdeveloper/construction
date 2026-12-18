@@ -18,13 +18,14 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         $this->call([
+            RolesAndPermissionsSeeder::class,
             AdminUserSeeder::class,
-            ConstructionDataSeeder::class,
+            // ConstructionDataSeeder::class,
         ]);
 
-        User::firstOrCreate(
-            ['email' => 'test@example.com'],
-            User::factory()->raw(['name' => 'Test User'])
-        );
+        // User::firstOrCreate(
+        //     ['email' => 'test@example.com'],
+        //     User::factory()->raw(['name' => 'Test User'])
+        // );
     }
 }

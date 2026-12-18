@@ -4,9 +4,9 @@
 
 @section('content')
 <x-page-header
-    pretitle="ERP Linked Controls"
+    pretitle="Money & Requests"
     title="Construction Demands"
-    subtitle="Site-linked fund & material demands integrated with Central ERP authorization and wallet balances."
+    subtitle="Site-linked fund & material demands with approval workflow and wallet balances."
     :count="count($demands)"
     :breadcrumbs="[['label' => 'Demands']]"
 >
@@ -95,7 +95,7 @@
                 @empty
                     <tr>
                         <td colspan="8">
-                            <x-empty-state icon="bi-receipt-cutoff" title="No demands available" description="Demands synchronized from the Central ERP will display here." />
+                            <x-empty-state icon="bi-receipt-cutoff" title="No demands available" description="Demands will appear here once they are created." />
                         </td>
                     </tr>
                 @endforelse

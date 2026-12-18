@@ -86,7 +86,7 @@ class ReportController extends Controller
             $sites->load('stages');
 
             $siteData = $sites->map(function (Site $site) use ($filters): ?array {
-                $stages = $site->stages;
+                $stages = $site->activeStages();
 
                 // Calculate site-level aggregates
                 $totalStages = $stages->count();
@@ -125,6 +125,7 @@ class ReportController extends Controller
                     'stages' => $stages->map(fn (SiteStage $stage): array => [
                         'id' => $stage->id,
                         'label' => $stage->label,
+                        'phase' => $stage->phase_key ? (SiteStage::phaseForStage($stage->stage)['label'] ?? $stage->phase_key) : null,
                         'status' => $stage->status,
                         'progress' => $stage->progress,
                         'planned_duration_days' => $stage->planned_duration_days,

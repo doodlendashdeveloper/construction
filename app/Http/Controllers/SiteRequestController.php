@@ -202,14 +202,14 @@ class SiteRequestController extends Controller
 
             return redirect()
                 ->route('requests.show', $siteRequest->id)
-                ->with('success', "Request {$siteRequest->code} submitted for HOD review.");
+                ->with('success', "Request {$siteRequest->code} submitted for review.");
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage())->withInput($request->except('media_base64'));
         }
     }
 
     /**
-     * Render site request detail and HOD review panel.
+     * Render site request detail and review panel.
      */
     public function show(Request $request, int $id): View
     {
@@ -226,7 +226,7 @@ class SiteRequestController extends Controller
         $history = collect([
             [
                 'action' => 'Request Submitted',
-                'remarks' => 'Submitted by '.$requestItem->requested_by.' for HOD review.',
+                'remarks' => 'Submitted by '.$requestItem->requested_by.' for review.',
                 'timestamp' => $requestItem->submitted_at ?? $requestItem->created_at?->format('Y-m-d H:i'),
                 'actor' => $requestItem->requested_by,
             ],
@@ -234,10 +234,10 @@ class SiteRequestController extends Controller
 
         if ($requestItem->status !== 'pending' && $requestItem->reviewed_at !== null) {
             $history->push([
-                'action' => ucfirst($requestItem->status).' by HOD',
+                'action' => ucfirst($requestItem->status).' by Reviewer',
                 'remarks' => $requestItem->review_remarks,
                 'timestamp' => $requestItem->reviewed_at->format('Y-m-d H:i'),
-                'actor' => $requestItem->hod_name ?? 'HOD',
+                'actor' => $requestItem->reviewer_name ?? 'Reviewer',
             ]);
         }
 
@@ -248,7 +248,7 @@ class SiteRequestController extends Controller
     }
 
     /**
-     * Approve or reject a site request with HOD remarks.
+     * Approve or reject a site request with reviewer remarks.
      */
     public function review(Request $request, int $id): RedirectResponse
     {

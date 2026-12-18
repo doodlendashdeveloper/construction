@@ -81,8 +81,8 @@
                         <input id="department" type="text" name="department" class="form-control" placeholder="e.g., Field Operations">
                     </div>
                     <div class="col-12 col-md-4">
-                        <label for="city" class="form-label required">City</label>
-                        <select id="city" name="city" class="form-select" required>
+                        <label for="city" class="form-label">City</label>
+                        <select id="city" name="city" class="form-select">
                             <option value="">Select city...</option>
                             <option value="Lahore">Lahore</option>
                             <option value="Islamabad">Islamabad</option>

@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MediaAttachment;
 use App\Models\PhaseTimeline;
 use App\Models\Site;
 use App\Models\SiteStage;
 use App\Models\StageHistory;
+use App\Support\MediaStore;
 use App\Support\StageDelayAlert;
+use App\Support\UploadPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class StageController extends Controller
 {
@@ -29,8 +33,8 @@ class StageController extends Controller
 
         // Sort: sites with delays first, then active work, then the rest
         $sites = $sites->sortByDesc(function (Site $site): int {
-            $delayCount = $site->stages->filter(fn (SiteStage $s): bool => $s->is_overdue)->count();
-            $activeCount = $site->stages->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count();
+            $delayCount = $site->activeStages()->filter(fn (SiteStage $s): bool => $s->is_overdue)->count();
+            $activeCount = $site->activeStages()->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count();
 
             return ($delayCount * 100) + ($activeCount * 10);
         })->values();
@@ -40,9 +44,9 @@ class StageController extends Controller
             'site_code' => $site->code,
             'site_name' => $site->name,
             'project_name' => $site->project_name,
-            'delay_count' => $site->stages->filter(fn (SiteStage $s): bool => $s->is_overdue)->count(),
-            'active_count' => $site->stages->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count(),
-            'stages' => $site->stages->map(static fn (SiteStage $stage): array => [
+            'delay_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => $s->is_overdue)->count(),
+            'active_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count(),
+            'stages' => $site->activeStages()->map(static fn (SiteStage $stage): array => [
                 'stage_id' => $stage->id,
                 'key' => $stage->stage,
                 'label' => $stage->label,
@@ -57,19 +61,27 @@ class StageController extends Controller
                 'delay_days' => $stage->delay_days,
                 'delay_reason' => $stage->delay_reason,
                 'delay_acknowledged_at' => $stage->delay_acknowledged_at?->toDateTimeString(),
+                'can_update' => $user->canUpdateStage($stage->stage),
+                'can_approve' => $user->canApproveStage($stage->stage),
             ])->all(),
         ])->all();
 
-        $allSiteStages = $sites->flatMap->stages;
+        $allSiteStages = $sites->flatMap(fn (Site $site) => $site->activeStages());
+
+        $historyQuery = StageHistory::with('site', 'user')->latest();
+
+        if (! $user->seesAllSites()) {
+            $historyQuery->whereIn('site_id', $sites->pluck('id')->all() ?: [0]);
+        }
 
         return view('stages.index', [
             'siteStageCards' => $siteStageCards,
-            'stageHistory' => StageHistory::with('site', 'user')->latest()->limit(25)->get(),
+            'stageHistory' => $historyQuery->limit(25)->get(),
             'progressSites' => $sites->map(static fn (Site $site): array => [
                 'id' => $site->id,
                 'code' => $site->code,
                 'name' => $site->name,
-                'stages' => $site->stages->mapWithKeys(static fn (SiteStage $stage): array => [
+                'stages' => $site->activeStages()->mapWithKeys(static fn (SiteStage $stage): array => [
                     $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
                 ])->all(),
             ])->values()->all(),
@@ -93,10 +105,15 @@ class StageController extends Controller
             'status' => ['required', 'string', 'in:not_started,in_progress,under_review,approved,completed,on_hold'],
             'progress' => ['required', 'integer', 'min:0', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            'deliverables' => ['nullable', 'array', 'max:'.UploadPolicy::maxFiles()],
+            'deliverables.*.data' => ['required', 'string', 'max:'.UploadPolicy::maxBase64Length()],
+            'deliverables.*.type' => ['required', 'string', Rule::in([...UploadPolicy::types(), 'document'])],
+            'deliverables.*.name' => ['nullable', 'string', 'max:255'],
+            'deliverables.*.mime' => ['nullable', 'string', 'max:100'],
         ]);
 
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput();
+            return back()->withErrors($validator)->withInput($this->stageOldInput($request));
         }
 
         $validated = $validator->validated();
@@ -104,28 +121,91 @@ class StageController extends Controller
 
         $requiresApproval = in_array($validated['status'], ['approved', 'completed'], true);
 
-        if ($requiresApproval && ! $user->canApproveStages()) {
-            return back()->with('error', 'Only a Project Manager, HOD or Administrator can approve or complete a stage.');
+        if ($requiresApproval && ! $user->canApproveStage($validated['stage'])) {
+            return back()->with('error', 'Your role cannot approve this stage.');
         }
 
-        if (! $requiresApproval && ! $user->canUpdatePhaseActuals() && ! $user->isManagement()) {
-            return back()->with('error', 'Your role cannot update construction stages.');
+        if (! $requiresApproval && ! $user->canUpdateStage($validated['stage'])) {
+            return back()->with('error', 'Your role cannot update this stage.');
         }
 
         if (! $user->canAccessSite((int) $validated['site_id'])) {
             return back()->with('error', 'You are not authorized to update stages for this site.');
         }
 
-        try {
-            $site = Site::findOrFail($validated['site_id']);
-            $site->ensureStages();
+        $site = Site::findOrFail($validated['site_id']);
+        $site->ensureStages();
 
+        // Phase gate: forward activation requires all earlier phases complete.
+        if (in_array($validated['status'], self::FORWARD_STATUSES, true) && ! $user->canOverrideGates()) {
+            $blocker = $this->gateBlocker($site, $validated['stage']);
+
+            if ($blocker !== null) {
+                return back()->with('error', $blocker)->withInput($this->stageOldInput($request));
+            }
+        }
+
+        // Stage requirements: remarks/file demanded when a stage moves into
+        // review or beyond (in_progress stays lightweight).
+        if (in_array($validated['status'], self::REVIEW_STATUSES, true)) {
+            $missing = $this->missingRequirements($validated);
+
+            if ($missing !== []) {
+                return back()->with('error', 'This stage requires: '.implode(', ', $missing).'.')->withInput($this->stageOldInput($request));
+            }
+        }
+
+        // Deliverable payloads can reach tens of MB; raise limits like MediaStore does.
+        if (($validated['deliverables'] ?? []) !== []) {
+            MediaStore::prepareConnection();
+        }
+
+        try {
             $stage = $site->stages()->where('stage', $validated['stage'])->firstOrFail();
 
             $isDelayAlert = false;
             $delayDays = 0;
+            $deliverableNames = [];
+            $failedDeliverables = 0;
 
-            DB::transaction(function () use ($stage, $validated, $request, $site, &$isDelayAlert, &$delayDays): void {
+            DB::transaction(function () use ($stage, $validated, $request, $site, &$isDelayAlert, &$delayDays, &$deliverableNames, &$failedDeliverables): void {
+                $remarks = $validated['remarks'] ?? null;
+
+                foreach (($validated['deliverables'] ?? []) as $file) {
+                    $payload = MediaStore::process(
+                        (string) ($file['data'] ?? ''),
+                        (string) ($file['type'] ?? 'pdf'),
+                        isset($file['name']) ? (string) $file['name'] : null,
+                    );
+
+                    if ($payload === null) {
+                        $failedDeliverables++;
+
+                        continue;
+                    }
+
+                    MediaAttachment::create([
+                        'site_id' => $site->id,
+                        'site_stage_id' => $stage->id,
+                        'user_id' => $request->user()->id,
+                        ...$payload,
+                    ]);
+                    $deliverableNames[] = $payload['filename'];
+                }
+
+                // A required file that could not be decoded/processed must not
+                // silently satisfy the requirement — roll the update back.
+                $submitted = ($validated['deliverables'] ?? []) !== [];
+                $requiresFile = in_array('file', SiteStage::requirementsForStage((string) $validated['stage']), true);
+
+                if ($submitted && $deliverableNames === [] && $requiresFile) {
+                    throw new \RuntimeException('The uploaded file could not be processed. Try a PDF, image, video, or standard document format.');
+                }
+
+                if ($deliverableNames !== []) {
+                    $remarks = trim(($remarks ? $remarks.' ' : '').'Attachments: '.implode(', ', $deliverableNames));
+                }
+
                 $updateData = [
                     'status' => $validated['status'],
                     'progress' => $validated['progress'],
@@ -160,7 +240,7 @@ class StageController extends Controller
                     'to_progress' => $validated['progress'],
                     'user_id' => $request->user()->id,
                     'actor' => $request->user()->name.' ('.$request->user()->role.')',
-                    'remarks' => $validated['remarks'] ?? null,
+                    'remarks' => $remarks,
                 ]);
 
                 // Check for delay after update
@@ -184,24 +264,109 @@ class StageController extends Controller
                         'is_delay_alert' => true,
                     ]);
                 }
-
-                if ($validated['stage'] === 'construction') {
-                    $site->update(['progress' => $validated['progress']]);
-                    $this->syncConstructionPhase($site, $validated);
-                }
             });
+
+            // Roll progress up to phases and the site, and sync phase timelines.
+            $site->refresh();
+            $site->recalculateProgress();
+            $this->syncPhaseTimeline($site->fresh('stages'), $validated['stage']);
 
             $message = "{$stage->label} updated for {$site->name}.";
             if ($isDelayAlert) {
                 $message .= " WARNING: Stage is {$delayDays} days overdue. Please acknowledge the delay.";
+            }
+            if ($failedDeliverables > 0) {
+                $message .= " Note: {$failedDeliverables} file(s) could not be processed and were not attached.";
             }
 
             return redirect()
                 ->route('stages.index')
                 ->with('success', $message);
         } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage())->withInput();
+            return back()->with('error', $e->getMessage())->withInput($this->stageOldInput($request));
         }
+    }
+
+    /**
+     * Statuses that move a stage forward and therefore trigger phase gates
+     * and per-stage information requirements.
+     */
+    private const FORWARD_STATUSES = ['in_progress', 'under_review', 'approved', 'completed'];
+
+    /**
+     * Statuses that demand the stage's configured deliverables (remarks/file).
+     */
+    private const REVIEW_STATUSES = ['under_review', 'approved', 'completed'];
+
+    /**
+     * Name the first incomplete stage blocking this stage's phase gate.
+     */
+    private function gateBlocker(Site $site, string $stageKey): ?string
+    {
+        $phases = SiteStage::configuredPhases();
+        $targetIndex = null;
+
+        foreach ($phases as $i => $phase) {
+            if (in_array($stageKey, array_column($phase['stages'], 'key'), true)) {
+                $targetIndex = $i;
+                break;
+            }
+        }
+
+        if ($targetIndex === null || $targetIndex === 0) {
+            return null;
+        }
+
+        $targetPhase = $phases[$targetIndex];
+
+        if (! $targetPhase['gate']) {
+            return null;
+        }
+
+        $statuses = $site->stages()->pluck('status', 'stage');
+
+        for ($i = 0; $i < $targetIndex; $i++) {
+            foreach ($phases[$i]['stages'] as $earlier) {
+                if (($statuses[$earlier['key']] ?? 'not_started') !== 'completed') {
+                    return '"'.$targetPhase['label'].'" is gated — complete all stages in "'.$phases[$i]['label'].'" first.';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Human-readable names of requirement fields still missing from the
+     * submission (only checked on forward transitions).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<int, string>
+     */
+    private function missingRequirements(array $validated): array
+    {
+        $requires = SiteStage::requirementsForStage((string) $validated['stage']);
+        $missing = [];
+
+        if (in_array('remarks', $requires, true) && trim((string) ($validated['remarks'] ?? '')) === '') {
+            $missing[] = 'remarks';
+        }
+
+        if (in_array('file', $requires, true) && ($validated['deliverables'] ?? []) === []) {
+            $missing[] = 'a file attachment';
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Preserve ordinary form fields without flashing binary deliverable payloads.
+     *
+     * @return array<string, mixed>
+     */
+    private function stageOldInput(Request $request): array
+    {
+        return $request->except('deliverables');
     }
 
     /**
@@ -235,34 +400,48 @@ class StageController extends Controller
     }
 
     /**
-     * Keep the site's "Construction" phase timeline in sync with stage updates.
+     * Keep the phase timeline in sync after a stage update: progress is the
+     * member-stage average, actual start is the earliest stage start, and
+     * actual end is set once every stage in the phase is completed.
      * Approved baseline dates are never overwritten — they are set manually.
-     *
-     * @param  array<string, mixed>  $validated
      */
-    private function syncConstructionPhase(Site $site, array $validated): void
+    private function syncPhaseTimeline(Site $site, string $stageKey): void
     {
-        $phase = PhaseTimeline::firstOrNew([
-            'site_id' => $site->id,
-            'phase_name' => 'Construction',
-        ]);
+        $phase = collect(SiteStage::configuredPhases())
+            ->first(fn (array $p): bool => in_array($stageKey, array_column($p['stages'], 'key'), true));
 
-        $started = $validated['status'] !== 'not_started' || $validated['progress'] > 0;
-
-        if (! $phase->exists && ! $started) {
+        if ($phase === null) {
             return;
         }
 
-        if ($phase->actual_start_date === null && $started) {
-            $phase->actual_start_date = now()->toDateString();
+        $memberKeys = array_column($phase['stages'], 'key');
+        $members = $site->activeStages()->whereIn('stage', $memberKeys);
+
+        if ($members->isEmpty()) {
+            return;
         }
 
-        $phase->progress = $validated['progress'];
+        $started = $members->contains(fn (SiteStage $s): bool => $s->started_at !== null || $s->status !== 'not_started');
 
-        if ($validated['status'] === 'completed' && $phase->actual_end_date === null) {
-            $phase->actual_end_date = now()->toDateString();
+        $timeline = PhaseTimeline::firstOrNew([
+            'site_id' => $site->id,
+            'phase_name' => $phase['label'],
+        ]);
+
+        if (! $timeline->exists && ! $started) {
+            return;
         }
 
-        $phase->save();
+        if ($timeline->actual_start_date === null && $started) {
+            $timeline->actual_start_date = $members->min('started_at') ?? now()->toDateString();
+        }
+
+        $timeline->progress = (int) round((float) $members->avg('progress'));
+
+        if ($members->every(fn (SiteStage $s): bool => $s->status === 'completed') && $timeline->actual_end_date === null) {
+            $timeline->actual_end_date = now()->toDateString();
+        }
+
+        $timeline->save();
     }
 }

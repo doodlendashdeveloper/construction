@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Access\PermissionController;
+use App\Http\Controllers\Access\RoleController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DailyLogController;
@@ -11,6 +13,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SelectOptionsController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SiteController;
@@ -43,6 +46,8 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/{id}', [ProjectController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [ProjectController::class, 'destroy'])->whereNumber('id')->name('destroy');
         Route::post('/{id}/sites', [ProjectController::class, 'storeSite'])->whereNumber('id')->name('sites.store');
+        Route::post('/{id}/sites/{siteId}/assign-manager', [ProjectController::class, 'assignSiteManager'])->whereNumber('id')->whereNumber('siteId')->name('sites.assign-manager');
+        Route::post('/{id}/team', [ProjectController::class, 'syncTeam'])->whereNumber('id')->name('team');
     });
 
     Route::prefix('sites')->name('sites.')->middleware('module.access')->group(function (): void {
@@ -98,7 +103,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/{id}/review', [SiteRequestController::class, 'review'])->whereNumber('id')->name('review');
     });
 
-    Route::prefix('demands')->name('demands.')->group(function (): void {
+    Route::prefix('demands')->name('demands.')->middleware('module.access')->group(function (): void {
         Route::get('/', [DemandController::class, 'index'])->name('index');
         Route::get('/ledger', [DemandController::class, 'ledger'])->name('ledger')->middleware('module.access');
         Route::get('/create', [DemandController::class, 'create'])->name('create');
@@ -110,7 +115,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{id}/details', [DemandController::class, 'details'])->whereNumber('id')->name('details');
     });
 
-    Route::prefix('utilizations')->name('utilizations.')->group(function (): void {
+    Route::prefix('utilizations')->name('utilizations.')->middleware('module.access')->group(function (): void {
         Route::get('/', [UtilizationController::class, 'index'])->name('index');
         Route::get('/ledger', [UtilizationController::class, 'ledger'])->name('ledger')->middleware('module.access');
         Route::get('/create', [UtilizationController::class, 'create'])->name('create');
@@ -151,6 +156,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/select-options/{type}', [SelectOptionsController::class, 'index'])
         ->whereIn('type', ['sites', 'demands', 'projects'])->name('select-options');
 
+    Route::get('/search', [SearchController::class, 'index'])->name('search');
+
     Route::prefix('users')->name('users.')->middleware('module.access')->group(function (): void {
         Route::get('/', [UserController::class, 'index'])->name('index');
         Route::get('/create', [UserController::class, 'create'])->name('create');
@@ -160,4 +167,57 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/{id}', [UserController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [UserController::class, 'destroy'])->whereNumber('id')->name('destroy');
     });
+
+    Route::prefix('roles')->name('roles.')->middleware('module.access')->group(function (): void {
+        Route::get('/', [RoleController::class, 'index'])->name('index');
+        Route::get('/create', [RoleController::class, 'create'])->name('create');
+        Route::post('/', [RoleController::class, 'store'])->name('store');
+        Route::get('/{role}/edit', [RoleController::class, 'edit'])->name('edit');
+        Route::put('/{role}', [RoleController::class, 'update'])->name('update');
+        Route::delete('/{role}', [RoleController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::get('/permissions', [PermissionController::class, 'index'])->name('permissions.index')->middleware('module.access');
+
+    Route::get('/run-migrations', function () {
+        Artisan::call('migrate', ['--force' => true]);
+
+        return nl2br(Artisan::output());
+    });
+
+    Route::get('/fresh-migrations', function () {
+        Artisan::call('migrate:fresh', ['--force' => true]);
+
+        return nl2br(Artisan::output());
+    });
+
+    Route::get('/run-seeders', function () {
+        Artisan::call('db:seed', ['--force' => true]);
+
+        return nl2br(Artisan::output());
+    });
+
+    Route::get('/storage-link', function () {
+        $target = storage_path('app/public');
+        $link = public_path('storage');
+
+        if (file_exists($link)) {
+            return 'Storage link or directory already exists.';
+        }
+
+        if (! File::exists($target)) {
+            return 'Storage target directory does not exist.';
+        }
+
+        Artisan::call('storage:link');
+
+        return nl2br(Artisan::output());
+    });
+
+    Route::get('/optimize-app', function () {
+        Artisan::call('optimize');
+
+        return nl2br(Artisan::output());
+    });
+
 });

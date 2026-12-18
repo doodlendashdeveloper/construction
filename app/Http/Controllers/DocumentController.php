@@ -17,8 +17,8 @@ class DocumentController extends Controller
         $user = $request->user();
         $siteIds = $user->seesAllSites() ? null : $user->visibleSites()->modelKeys();
 
-        $documents = MediaAttachment::with('site.project', 'dailyLog', 'siteRequest', 'user')
-            ->where('media_type', 'pdf')
+        $documents = MediaAttachment::with('site.project', 'siteStage', 'dailyLog', 'siteRequest', 'user')
+            ->whereIn('media_type', ['pdf', 'document'])
             ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->when($request->filled('site_id'), fn ($q) => $q->where('site_id', $request->integer('site_id')))
             ->latest()

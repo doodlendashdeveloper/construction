@@ -135,10 +135,21 @@
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
                                         <a href="{{ route('sites.show', $site['id']) }}" class="btn btn-light border">Monitor</a>
-                                        <button type="button" class="btn btn-light border" title="Update Stage Progress"
-                                            data-bs-toggle="modal" data-bs-target="#progressUpdateModal" data-site-id="{{ $site['id'] }}">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
+                                        @if(auth()->user()->canManageProjects() && auth()->user()->canAccessProject($project['id']))
+                                            <button type="button" class="btn btn-light border" title="Assign Site Manager"
+                                                data-bs-toggle="modal" data-bs-target="#assignManagerModal"
+                                                data-assign-url="{{ route('projects.sites.assign-manager', [$project['id'], $site['id']]) }}"
+                                                data-site-name="{{ $site['name'] }}"
+                                                data-manager-id="{{ $site->manager_id }}">
+                                                <i class="bi bi-person-badge"></i>
+                                            </button>
+                                        @endif
+                                        @if(auth()->user()->canUpdateAnyStage())
+                                            <button type="button" class="btn btn-light border" title="Update Stage Progress"
+                                                data-bs-toggle="modal" data-bs-target="#progressUpdateModal" data-site-id="{{ $site['id'] }}">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -155,6 +166,42 @@
         </x-card>
     </div>
 </div>
+
+{{-- Project Team Assignment (Director / Admin) --}}
+@if($canAssignTeam)
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <x-card title="Project Team" subtitle="Assign Architects and Project Managers to this project. Site-level access is granted separately on each site." class="h-100">
+                <form action="{{ route('projects.team', $project['id']) }}" method="post">
+                    @csrf
+                    @php $selectedTeam = old('user_ids', $projectTeam->pluck('id')->all()); @endphp
+                    <div class="row g-3">
+                        @forelse($teamUsers as $member)
+                            <div class="col-12 col-md-6 col-xl-4">
+                                <div class="form-check border rounded-3 p-3 h-100" style="background-color: var(--od-bg-subtle);">
+                                    <input class="form-check-input" type="checkbox" name="user_ids[]" value="{{ $member->id }}" id="team_{{ $member->id }}" @checked(in_array($member->id, array_map('intval', (array) $selectedTeam), true))>
+                                    <label class="form-check-label w-100" for="team_{{ $member->id }}">
+                                        <span class="fw-semibold d-block">{{ $member->name }}</span>
+                                        <span class="text-muted small">{{ $member->role }}</span>
+                                    </label>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-12">
+                                <x-empty-state icon="bi-people" title="No assignable users" description="Create Architect or Project Manager accounts under Users & Site Access first." />
+                            </div>
+                        @endforelse
+                    </div>
+                    <div class="d-flex justify-content-end mt-3">
+                        <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
+                            <i class="bi bi-check-lg"></i> Save Team
+                        </button>
+                    </div>
+                </form>
+            </x-card>
+        </div>
+    </div>
+@endif
 
 {{-- Add Site Modal (Madni project_sites Pattern) --}}
 <div class="modal fade" id="addProjectSiteModal" tabindex="-1" aria-hidden="true">
@@ -208,11 +255,58 @@
         'id' => $site->id,
         'code' => $site->code,
         'name' => $site->name,
-        'stages' => $site->stages->mapWithKeys(static fn ($stage): array => [
+        'stages' => $site->activeStages()->mapWithKeys(static fn ($stage): array => [
             $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
         ])->all(),
     ]);
 @endphp
 
 <x-progress-update-modal :sites="$progressSites" modal-id="progressUpdateModal" />
+
+{{-- Assign Site Manager Modal --}}
+<div class="modal fade" id="assignManagerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold fs-6">Assign Site Manager — <span id="assignManagerSiteName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="assignManagerForm" method="post">
+                @csrf
+                <div class="modal-body">
+                    <label for="assignManagerSelect" class="form-label">Site Manager</label>
+                    <select id="assignManagerSelect" name="manager_id" class="form-select">
+                        <option value="">Unassigned</option>
+                        @foreach($siteManagers as $manager)
+                            <option value="{{ $manager->id }}">{{ $manager->name }} ({{ $manager->role }})</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">The selected Site Manager is granted access to this site's operational modules (daily logs, requests, demands, utilizations).</div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-loading-text="Saving...">Save Assignment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const modalEl = document.getElementById('assignManagerModal');
+    const form = document.getElementById('assignManagerForm');
+    const siteNameEl = document.getElementById('assignManagerSiteName');
+    const select = document.getElementById('assignManagerSelect');
+    if (!modalEl || !form) {
+        return;
+    }
+
+    modalEl.addEventListener('show.bs.modal', (event) => {
+        const trigger = event.relatedTarget;
+        form.action = trigger?.getAttribute('data-assign-url') || '';
+        siteNameEl.textContent = trigger?.getAttribute('data-site-name') || '';
+        select.value = trigger?.getAttribute('data-manager-id') || '';
+    });
+});
+</script>
 @endsection

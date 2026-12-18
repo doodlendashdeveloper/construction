@@ -26,7 +26,7 @@ class MediaController extends Controller
 
         return view('media.index', [
             'mediaItems' => MediaAttachment::with('site', 'dailyLog', 'siteRequest', 'user')
-                ->where('media_type', '!=', 'pdf')
+                ->whereNotIn('media_type', ['pdf', 'document'])
                 ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
                 ->latest()->get(),
             'sites' => $user->visibleSites(),
@@ -41,7 +41,7 @@ class MediaController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canUploadMedia(), 403);
 
         $validator = Validator::make($request->all(), [
             'site_id' => ['required', 'integer', 'exists:sites,id'],
@@ -159,7 +159,7 @@ class MediaController extends Controller
     public function destroy(Request $request, int $id): RedirectResponse
     {
         $attachment = MediaAttachment::findOrFail($id);
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canUploadMedia(), 403);
         $this->authorizeAttachmentAccess($request, $attachment);
 
         try {

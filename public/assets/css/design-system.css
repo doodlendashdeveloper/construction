@@ -1617,9 +1617,55 @@ textarea.form-control {
 /* ==========================================================================
    Construction Stage Stepper & Phase Timeline Track
    ========================================================================== */
+.od-phase-group {
+    margin-bottom: 1.25rem;
+}
+
+.od-phase-group:last-child {
+    margin-bottom: 0;
+}
+
+.od-phase-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.4rem;
+}
+
+.od-phase-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--od-text-secondary, #64748b);
+}
+
+.od-phase-meta {
+    font-size: 0.72rem;
+    color: var(--od-text-muted, #94a3b8);
+    white-space: nowrap;
+}
+
+.od-phase-bar {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--od-border, #e2e8f0);
+    overflow: hidden;
+    margin-bottom: 0.65rem;
+}
+
+.od-phase-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--od-primary, #4f46e5), var(--od-teal, #14b8a6));
+    transition: width 0.3s ease;
+}
+
 .od-stepper {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
     gap: 0.75rem;
 }
 
@@ -1840,15 +1886,6 @@ textarea.form-control {
         margin-left: 0;
     }
 
-    .od-stepper {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 575.98px) {
-    .od-stepper {
-        grid-template-columns: 1fr;
-    }
 }
 
 @media print {
@@ -3106,4 +3143,74 @@ tr.od-pg-hide {
 .select2-container--bootstrap-5.select2-w-auto .select2-selection {
     width: auto !important;
     min-width: 10rem;
+}
+
+/* Page navigation loading bar */
+.od-page-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 2000;
+    background: linear-gradient(90deg, var(--od-primary), var(--od-secondary));
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 0;
+    transition: transform 0.4s ease, opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.od-page-progress.is-active {
+    transform: scaleX(0.85);
+    opacity: 1;
+    transition: transform 6s cubic-bezier(0.1, 0.6, 0.3, 1), opacity 0.2s ease;
+}
+
+/* Mobile quick-create FAB */
+.od-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    z-index: 1025;
+}
+
+.od-fab-btn {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: #ffffff;
+    background: linear-gradient(135deg, var(--od-primary), var(--od-secondary));
+    box-shadow: 0 12px 28px -8px rgba(79, 70, 229, 0.55), 0 4px 10px rgba(2, 6, 23, 0.2);
+    transition: transform var(--od-transition, 0.2s ease), box-shadow var(--od-transition, 0.2s ease);
+}
+
+.od-fab-btn:hover,
+.od-fab-btn:focus-visible {
+    transform: scale(1.06);
+    color: #ffffff;
+    box-shadow: 0 16px 34px -8px rgba(79, 70, 229, 0.65), 0 6px 14px rgba(2, 6, 23, 0.25);
+}
+
+.od-fab-btn:active {
+    transform: scale(0.96);
+}
+
+.od-fab-menu {
+    border-radius: 14px;
+    border: 1px solid var(--od-border, #e4e8f2);
+    box-shadow: var(--od-shadow-md, 0 18px 44px -14px rgba(32, 42, 68, 0.16));
+    padding: 6px;
+    min-width: 200px;
+}
+
+.od-fab-menu .dropdown-item {
+    border-radius: 10px;
+    padding: 0.55rem 0.85rem;
+    font-weight: 600;
 }

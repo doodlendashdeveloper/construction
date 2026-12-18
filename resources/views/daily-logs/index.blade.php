@@ -11,7 +11,7 @@
     :breadcrumbs="[['label' => 'Daily Progress Logs']]"
 >
     <x-slot:actions>
-        @if(! auth()->user()->isSiteManager())
+        @if(auth()->user()->canAccessModule('export.'))
             <a href="{{ route('export.csv', 'daily-logs') }}" class="btn btn-light border">
                 <i class="bi bi-download"></i> CSV
             </a>

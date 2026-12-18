@@ -15,15 +15,30 @@
         ])->all(),
     ])->values();
 
-    $stageOptions = $stageOptions ?? \App\Models\SiteStage::configuredStages();
-    $orderedStages = collect($stageOptions)
-        ->map(fn ($meta, string $key): array => [
-            'key' => $key,
-            'label' => is_array($meta) ? ($meta['label'] ?? $key) : (string) $meta,
-            'order' => is_array($meta) ? (int) ($meta['order'] ?? 0) : 0,
-        ])
-        ->sortBy('order')
-        ->values();
+    $viewer = auth()->user();
+
+    // Group updatable stages under their lifecycle phases (optgroups).
+    $phaseGroups = [];
+    $stageMeta = [];
+
+    foreach (\App\Models\SiteStage::configuredPhases() as $phase) {
+        $options = [];
+        foreach ($phase['stages'] as $stageOption) {
+            if (! $viewer?->canUpdateStage($stageOption['key'])) {
+                continue;
+            }
+
+            $options[] = $stageOption;
+            $stageMeta[$stageOption['key']] = [
+                'requires' => $stageOption['requires'] ?? [],
+                'phase' => $phase['label'],
+            ];
+        }
+
+        if ($options !== []) {
+            $phaseGroups[] = ['label' => $phase['label'], 'stages' => $options];
+        }
+    }
 @endphp
 
 <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
@@ -61,8 +76,12 @@
                         <div class="col-md-6">
                             <label class="form-label required" for="{{ $modalId }}_stage">Stage</label>
                             <select id="{{ $modalId }}_stage" name="stage" class="form-select" required>
-                                @foreach($orderedStages as $stageOption)
-                                    <option value="{{ $stageOption['key'] }}">{{ $stageOption['order'] }}. {{ $stageOption['label'] }}</option>
+                                @foreach($phaseGroups as $group)
+                                    <optgroup label="{{ $group['label'] }}">
+                                        @foreach($group['stages'] as $stageOption)
+                                            <option value="{{ $stageOption['key'] }}">{{ $stageOption['label'] }}</option>
+                                        @endforeach
+                                    </optgroup>
                                 @endforeach
                             </select>
                         </div>
@@ -82,8 +101,18 @@
                         <label class="form-label" for="{{ $modalId }}_progress">Completion Percentage (%)</label>
                         <input id="{{ $modalId }}_progress" type="number" name="progress" class="form-control" min="0" max="100" value="0" required>
                     </div>
+                    <div class="mb-3" id="{{ $modalId }}_deliverablesWrap" style="display: none;">
+                        <label class="form-label" for="{{ $modalId }}_files">
+                            Stage Deliverables <span class="text-danger">*</span>
+                            <span class="text-muted fw-normal" style="font-size: 0.75rem;">(drawings, BOQ sheet, handover pack…)</span>
+                        </label>
+                        <input id="{{ $modalId }}_files" type="file" class="form-control" multiple
+                               accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.dwg,.dxf,.zip,.doc,.docx,.xls,.xlsx,.txt">
+                        <div id="{{ $modalId }}_fileList" class="mt-2 d-flex flex-wrap gap-1"></div>
+                        <div class="form-text">Required for this stage's forward transition — files attach to the stage record.</div>
+                    </div>
                     <div class="mb-0">
-                        <label class="form-label" for="{{ $modalId }}_remarks">Authorization Remarks</label>
+                        <label class="form-label" id="{{ $modalId }}_remarksLabel" for="{{ $modalId }}_remarks">Authorization Remarks</label>
                         <textarea id="{{ $modalId }}_remarks" name="remarks" class="form-control" rows="3" maxlength="2000" placeholder="Enter milestone verification or review remarks..."></textarea>
                     </div>
                 </div>
@@ -104,11 +133,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const sites = @json($siteRows);
+    const stageMeta = @json($stageMeta);
     const siteSelect = modalEl.querySelector('select[name="site_id"]');
     const stageSelect = modalEl.querySelector('select[name="stage"]');
     const statusSelect = modalEl.querySelector('select[name="status"]');
     const progressInput = modalEl.querySelector('input[name="progress"]');
+    const remarksInput = modalEl.querySelector('textarea[name="remarks"]');
+    const remarksLabel = document.getElementById(@json($modalId.'_remarksLabel'));
+    const deliverablesWrap = document.getElementById(@json($modalId.'_deliverablesWrap'));
+    const fileInput = document.getElementById(@json($modalId.'_files'));
+    const fileList = document.getElementById(@json($modalId.'_fileList'));
     const fixedSiteId = @json($fixedSiteId);
+    const FORWARD = ['under_review', 'approved', 'completed'];
+    let deliverables = [];
+    let needsFile = false;
 
     const currentSiteId = () => {
         if (fixedSiteId !== null) {
@@ -124,9 +162,92 @@ document.addEventListener('DOMContentLoaded', () => {
             statusSelect.value = stage.status;
             progressInput.value = stage.progress;
         }
+        updateRequirements();
     };
 
+    const updateRequirements = () => {
+        const meta = stageMeta[stageSelect.value] || { requires: [] };
+        const forward = FORWARD.includes(statusSelect.value);
+        const needsFileNow = forward && meta.requires.includes('file');
+        const needsRemarks = forward && meta.requires.includes('remarks');
+        needsFile = needsFileNow;
+
+        deliverablesWrap.style.display = needsFileNow ? '' : 'none';
+        // Never use the native `required` attribute here: files are read into
+        // `deliverables` and the input value is cleared, so the browser would
+        // block submission even when files were picked. Validated manually.
+        fileInput.required = false;
+        remarksInput.required = needsRemarks;
+        remarksLabel.innerHTML = needsRemarks
+            ? 'Authorization Remarks <span class="text-danger">*</span>'
+            : 'Authorization Remarks';
+    };
+
+    const renderFileList = () => {
+        fileInput?.classList.remove('is-invalid');
+        fileList.innerHTML = '';
+        deliverables.forEach((file, index) => {
+            const chip = document.createElement('span');
+            chip.className = 'badge bg-light text-dark border';
+            chip.innerHTML = `${file.name} <button type="button" class="btn-close btn-close-sm ms-1" aria-label="Remove"></button>`;
+            chip.querySelector('button').addEventListener('click', () => {
+                deliverables.splice(index, 1);
+                renderFileList();
+            });
+            fileList.appendChild(chip);
+        });
+    };
+
+    fileInput?.addEventListener('change', () => {
+        const files = [...(fileInput.files || [])];
+        let pending = files.length;
+        if (pending === 0) {
+            return;
+        }
+        files.forEach((file) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const mime = file.type || 'application/octet-stream';
+                deliverables.push({
+                    name: file.name,
+                    mime,
+                    type: mime === 'application/pdf' ? 'pdf'
+                        : (mime.startsWith('video/') ? 'video'
+                        : (mime.startsWith('image/') ? 'photo' : 'document')),
+                    data: reader.result,
+                });
+                renderFileList();
+                if (--pending === 0) {
+                    fileInput.value = '';
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
+    const form = modalEl.querySelector('form');
+    form?.addEventListener('submit', (event) => {
+        if (needsFile && deliverables.length === 0) {
+            event.preventDefault();
+            fileInput?.classList.add('is-invalid');
+            fileInput?.focus();
+            return;
+        }
+        form.querySelectorAll('input[name^="deliverables"]').forEach((el) => el.remove());
+        deliverables.forEach((file, index) => {
+            ['data', 'type', 'name', 'mime'].forEach((field) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = `deliverables[${index}][${field}]`;
+                input.value = file[field];
+                form.appendChild(input);
+            });
+        });
+    });
+
     modalEl.addEventListener('show.bs.modal', (event) => {
+        deliverables = [];
+        renderFileList();
         const related = event.relatedTarget;
         const triggerSiteId = related?.getAttribute('data-site-id');
         const triggerSiteLabel = related?.getAttribute('data-site-label');
@@ -148,7 +269,12 @@ document.addEventListener('DOMContentLoaded', () => {
         fillStageDefaults();
     });
 
-    stageSelect?.addEventListener('change', fillStageDefaults);
+    stageSelect?.addEventListener('change', () => {
+        deliverables = [];
+        renderFileList();
+        fillStageDefaults();
+    });
+    statusSelect?.addEventListener('change', updateRequirements);
     if (siteSelect) {
         if (window.jQuery) {
             jQuery(siteSelect).on('change', fillStageDefaults);

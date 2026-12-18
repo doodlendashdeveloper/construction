@@ -14,50 +14,193 @@ class SiteStage extends Model
 {
     use HasFactory;
 
-    public const STAGES = [
-        '2d_design' => ['label' => '2D Design', 'order' => 1],
-        '3d_design' => ['label' => '3D Design', 'order' => 2],
-        'boq' => ['label' => 'Bill of Quantities (BOQ)', 'order' => 3],
-        'construction' => ['label' => 'Construction', 'order' => 4],
+    /**
+     * Default lifecycle: ordered phases, each containing ordered stages.
+     * A stage may declare `requires` — info demanded on forward transitions
+     * (under_review/approved/completed): 'remarks' and/or 'file'.
+     */
+    public const PHASES = [
+        ['key' => 'design', 'label' => 'Design & Engineering', 'gate' => false, 'stages' => [
+            ['key' => '2d_design', 'label' => '2D Design', 'requires' => ['file', 'remarks']],
+            ['key' => '3d_design', 'label' => '3D Design', 'requires' => ['file', 'remarks']],
+        ]],
+        ['key' => 'boq', 'label' => 'Cost Planning', 'gate' => true, 'stages' => [
+            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)', 'requires' => ['file', 'remarks']],
+        ]],
+        ['key' => 'construction', 'label' => 'Construction Execution', 'gate' => true, 'stages' => [
+            ['key' => 'dismantling', 'label' => 'Dismantling'],
+            ['key' => 'mep_services', 'label' => 'Electrical, Plumbing & Mechanical'],
+            ['key' => 'civil_flooring', 'label' => 'Civil Flooring'],
+            ['key' => 'finishing', 'label' => 'Finishing'],
+        ]],
+        ['key' => 'signage', 'label' => 'Fit-Out & Branding', 'gate' => true, 'stages' => [
+            ['key' => 'signage_branding', 'label' => 'Signage & Branding'],
+        ]],
+        ['key' => 'handover', 'label' => 'Commissioning & Handover', 'gate' => true, 'stages' => [
+            ['key' => 'handover', 'label' => 'Handover', 'requires' => ['file', 'remarks']],
+        ]],
     ];
 
     /**
-     * Lifecycle stages configured in System Settings (falls back to STAGES).
+     * Ordered phases configured in System Settings, each with its stages.
+     * Falls back to the legacy flat `stages.items` list (wrapped in a single
+     * ungated phase) and finally to PHASES.
      *
-     * @return array<string, array{label: string, order: int}>
+     * @return array<int, array{key: string, label: string, gate: bool, stages: array<int, array{key: string, label: string, requires: array<int, string>}>}>
+     */
+    public static function configuredPhases(): array
+    {
+        $phases = Setting::get('stages.phases', []);
+
+        if (is_array($phases) && $phases !== []) {
+            return static::normalizePhases($phases);
+        }
+
+        $items = Setting::get('stages.items', []);
+
+        if (is_array($items) && $items !== []) {
+            $stages = [];
+            foreach ($items as $item) {
+                if (is_array($item)) {
+                    $label = trim((string) ($item['label'] ?? ''));
+                    $key = trim((string) ($item['key'] ?? '')) ?: Str::slug($label, '_');
+                } else {
+                    $label = trim((string) $item);
+                    $key = Str::slug($label, '_');
+                }
+
+                if ($label !== '' && $key !== '') {
+                    $stages[] = ['key' => $key, 'label' => $label, 'requires' => []];
+                }
+            }
+
+            if ($stages !== []) {
+                return [['key' => 'custom', 'label' => 'Project Stages', 'gate' => false, 'stages' => $stages]];
+            }
+        }
+
+        return static::PHASES;
+    }
+
+    /**
+     * Flat ordered stage map derived from configured phases — kept for all
+     * legacy callers that only need key => {label, order}.
+     *
+     * @return array<string, array{label: string, order: int, phase: string, requires: array<int, string>}>
      */
     public static function configuredStages(): array
     {
-        $items = Setting::get('stages.items', []);
-
-        if (! is_array($items) || $items === []) {
-            return static::STAGES;
-        }
-
         $stages = [];
         $order = 1;
 
-        foreach ($items as $item) {
-            if (is_array($item)) {
-                $label = trim((string) ($item['label'] ?? ''));
-                $key = trim((string) ($item['key'] ?? '')) ?: Str::slug($label, '_');
-            } else {
-                $label = trim((string) $item);
-                $key = Str::slug($label, '_');
+        foreach (static::configuredPhases() as $phase) {
+            foreach ($phase['stages'] as $stage) {
+                $stages[$stage['key']] = [
+                    'label' => $stage['label'],
+                    'order' => $order++,
+                    'phase' => $phase['key'],
+                    'requires' => $stage['requires'],
+                ];
             }
+        }
+
+        return $stages;
+    }
+
+    /**
+     * Phase metadata containing the given stage key, or null when the stage
+     * is not part of the configured lifecycle.
+     *
+     * @return array{key: string, label: string, gate: bool}|null
+     */
+    public static function phaseForStage(string $stageKey): ?array
+    {
+        foreach (static::configuredPhases() as $phase) {
+            foreach ($phase['stages'] as $stage) {
+                if ($stage['key'] === $stageKey) {
+                    return ['key' => $phase['key'], 'label' => $phase['label'], 'gate' => $phase['gate']];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Required info fields for a stage's forward transitions.
+     *
+     * @return array<int, string>
+     */
+    public static function requirementsForStage(string $stageKey): array
+    {
+        $meta = static::configuredStages()[$stageKey] ?? null;
+
+        return $meta['requires'] ?? [];
+    }
+
+    /**
+     * Normalize raw phase config into the canonical structure.
+     *
+     * @param  array<int, mixed>  $phases
+     * @return array<int, array{key: string, label: string, gate: bool, stages: array<int, array{key: string, label: string, requires: array<int, string>}>}>
+     */
+    private static function normalizePhases(array $phases): array
+    {
+        $normalized = [];
+        $phaseOrder = 1;
+
+        foreach ($phases as $phase) {
+            if (! is_array($phase)) {
+                continue;
+            }
+
+            $label = trim((string) ($phase['label'] ?? ''));
+            $key = trim((string) ($phase['key'] ?? '')) ?: Str::slug($label, '_');
 
             if ($label === '' || $key === '') {
                 continue;
             }
 
-            $stages[$key] = ['label' => $label, 'order' => $order++];
+            $stages = [];
+            foreach (($phase['stages'] ?? []) as $stage) {
+                if (! is_array($stage)) {
+                    continue;
+                }
+
+                $stageLabel = trim((string) ($stage['label'] ?? ''));
+                $stageKey = trim((string) ($stage['key'] ?? '')) ?: Str::slug($stageLabel, '_');
+
+                if ($stageLabel === '' || $stageKey === '') {
+                    continue;
+                }
+
+                $requires = collect($stage['requires'] ?? [])
+                    ->map(fn ($r): string => (string) $r)
+                    ->filter(fn (string $r): bool => in_array($r, ['remarks', 'file'], true))
+                    ->unique()->values()->all();
+
+                $stages[] = ['key' => $stageKey, 'label' => $stageLabel, 'requires' => $requires];
+            }
+
+            if ($stages === []) {
+                continue;
+            }
+
+            $normalized[] = [
+                'key' => $key,
+                'label' => $label,
+                'gate' => filter_var($phase['gate'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                'order' => $phaseOrder++,
+                'stages' => $stages,
+            ];
         }
 
-        return $stages !== [] ? $stages : static::STAGES;
+        return $normalized !== [] ? $normalized : static::PHASES;
     }
 
     protected $fillable = [
         'site_id',
+        'phase_key',
         'stage',
         'label',
         'stage_order',

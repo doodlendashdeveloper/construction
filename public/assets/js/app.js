@@ -24,7 +24,31 @@ document.addEventListener('DOMContentLoaded', () => {
     initLocalSelects();
     initFlashToasts();
     initMediaThumbFade();
+    initPageLoadingBar();
 });
+
+function initPageLoadingBar() {
+    const bar = document.createElement('div');
+    bar.className = 'od-page-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (!link) {
+            return;
+        }
+
+        const href = link.getAttribute('href') || '';
+        const isInternal = href.startsWith('/') || href.startsWith(window.location.origin);
+        const isPlainClick = !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+            && !link.target && !link.hasAttribute('download');
+
+        if (isInternal && isPlainClick && !href.startsWith('#') && !href.includes('export') && !href.includes('download')) {
+            bar.classList.add('is-active');
+        }
+    });
+}
 
 function initMediaThumbFade() {
     document.querySelectorAll('.od-media-thumb img').forEach((img) => {
@@ -673,8 +697,8 @@ function initProjectSiteBuilder() {
         row.innerHTML = `
             <div class="row g-2 align-items-end">
                 <div class="col-12 col-md-4">
-                    <label class="form-label required">Site Name</label>
-                    <input type="text" name="sites[${idx}][name]" class="form-control form-control-sm" placeholder="e.g., Site Beta — Block B" required>
+                    <label class="form-label">Site Name</label>
+                    <input type="text" name="sites[${idx}][name]" class="form-control form-control-sm" placeholder="e.g., Site Beta — Block B">
                 </div>
                 <div class="col-12 col-md-7">
                     <label class="form-label">Location / Plot</label>

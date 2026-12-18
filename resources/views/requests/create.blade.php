@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Planning & Workflow"
     title="Create Site Request"
-    subtitle="Submit a categorized operational request with supporting documentation for HOD review."
+    subtitle="Submit a categorized operational request with supporting documentation for PM review."
     :breadcrumbs="[
         ['label' => 'Site Requests', 'url' => route('requests.index')],
         ['label' => 'New Request']
@@ -20,7 +20,7 @@
             <x-card title="Request Specification" class="mb-3">
                 <div class="od-form-section">
                     <h3>Request Information</h3>
-                    <span class="text-muted small">Routed to HOD</span>
+                    <span class="text-muted small">Routed to Project Manager</span>
                 </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
@@ -85,7 +85,7 @@
         <div class="col-12 col-lg-4">
             <x-card title="Approval Routing">
                 <p class="small text-secondary mb-3">
-                    Submitted requests are timestamped automatically and routed to the designated <strong>Head of Department (HOD)</strong> for approval or rejection with remarks.
+                    Submitted requests are timestamped automatically and routed to the designated <strong>Project Manager</strong> for approval or rejection with remarks.
                 </p>
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary" data-loading-text="Submitting...">

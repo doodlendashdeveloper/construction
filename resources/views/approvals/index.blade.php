@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'HOD Approval Queue')
+@section('title', 'Approval Queue')
 
 @section('content')
 <x-page-header
     pretitle="Approvals"
-    title="HOD Approval Queue"
-    subtitle="Pending operational reviews across site requests, demands, and utilizations. Operational approval is not financial approval — Central ERP handles funds."
+    title="Approval Queue"
+    subtitle="Pending operational reviews across site requests, demands, and utilizations. Operational approval is not financial approval — payments are handled by the finance team."
     :breadcrumbs="[['label' => 'Approval Queue']]"
 >
     <x-slot:actions>
@@ -28,7 +28,7 @@
     </div>
 </div>
 
-<x-card title="Site Requests" subtitle="Equipment, technical RFI, safety and manpower requests awaiting HOD decision" class="mb-3" :noPadding="true">
+<x-card title="Site Requests" subtitle="Equipment, technical RFI, safety and manpower requests awaiting Project Manager decision" class="mb-3" :noPadding="true">
     <div class="od-table-wrap">
         <table class="table od-table" data-paginate>
             <thead>
@@ -53,7 +53,11 @@
                         <td><x-status-badge :status="$item->priority" /></td>
                         <td class="text-nowrap small text-muted">{{ $item->submitted_at ?? '—' }}</td>
                         <td class="text-end">
-                            <a href="{{ route('requests.show', $item->id) }}" class="btn btn-sm btn-primary">Review</a>
+                            @if(auth()->user()->canApproveOperationally())
+                                <a href="{{ route('requests.show', $item->id) }}" class="btn btn-sm btn-primary">Review</a>
+                            @else
+                                <a href="{{ route('requests.show', $item->id) }}" class="btn btn-sm btn-light border">View</a>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -87,7 +91,11 @@
                                 <td>{{ $demand->site?->name ?? '—' }}</td>
                                 <td class="text-nowrap small">{{ $demand->date }}</td>
                                 <td class="text-end">
-                                    <a href="{{ route('demands.edit', $demand->id) }}" class="btn btn-sm btn-primary">Review</a>
+                                    @if(auth()->user()->canApproveOperationally())
+                                        <a href="{{ route('demands.edit', $demand->id) }}" class="btn btn-sm btn-primary">Review</a>
+                                    @else
+                                        <a href="{{ route('demands.show', $demand->id) }}" class="btn btn-sm btn-light border">View</a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -121,7 +129,11 @@
                                 <td>{{ $utilization->site?->name ?? '—' }}</td>
                                 <td class="text-nowrap small">{{ $utilization->date }}</td>
                                 <td class="text-end">
-                                    <a href="{{ route('utilizations.edit', $utilization->id) }}" class="btn btn-sm btn-primary">Review</a>
+                                    @if(auth()->user()->canApproveOperationally())
+                                        <a href="{{ route('utilizations.edit', $utilization->id) }}" class="btn btn-sm btn-primary">Review</a>
+                                    @else
+                                        <a href="{{ route('utilizations.show', $utilization->id) }}" class="btn btn-sm btn-light border">View</a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

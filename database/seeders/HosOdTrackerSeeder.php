@@ -196,12 +196,23 @@ class HosOdTrackerSeeder extends Seeder
                 default => ['in_progress', 'not_started', 'not_started', 'not_started'],
             };
 
+            // The tracker only distinguishes "construction" as a whole — apply
+            // that state to every stage inside the Construction Execution phase.
+            $constructionStages = collect(SiteStage::configuredPhases())
+                ->firstWhere('key', 'construction');
+            $constructionKeys = $constructionStages
+                ? array_column($constructionStages['stages'], 'key')
+                : ['finishing'];
+
             $stageStates = [
                 '2d_design' => [$twoD, $twoD === 'completed' ? 100 : ($twoD === 'on_hold' ? 30 : 60)],
                 '3d_design' => [$threeD, $threeD === 'completed' ? 100 : ($threeD === 'on_hold' ? 20 : 40)],
                 'boq' => [$boq, $boq === 'completed' ? 100 : ($boq === 'in_progress' ? 55 : ($boq === 'on_hold' ? 15 : 0))],
-                'construction' => [$construction, $construction === 'completed' ? 100 : ($construction === 'in_progress' ? 35 : 0)],
             ];
+
+            foreach ($constructionKeys as $constructionKey) {
+                $stageStates[$constructionKey] = [$construction, $construction === 'completed' ? 100 : ($construction === 'in_progress' ? 35 : 0)];
+            }
 
             $order = 1;
             foreach (SiteStage::configuredStages() as $key => $meta) {

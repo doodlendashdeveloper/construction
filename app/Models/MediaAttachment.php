@@ -14,6 +14,7 @@ class MediaAttachment extends Model
 
     protected $fillable = [
         'site_id',
+        'site_stage_id',
         'daily_log_id',
         'site_request_id',
         'user_id',
@@ -38,6 +39,11 @@ class MediaAttachment extends Model
     public function site(): BelongsTo
     {
         return $this->belongsTo(Site::class);
+    }
+
+    public function siteStage(): BelongsTo
+    {
+        return $this->belongsTo(SiteStage::class);
     }
 
     public function dailyLog(): BelongsTo

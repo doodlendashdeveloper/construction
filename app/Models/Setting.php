@@ -46,12 +46,7 @@ class Setting extends Model
         'maintenance.enabled' => false,
         'maintenance.message' => 'The system is under scheduled maintenance. Please check back shortly.',
 
-        'stages.items' => [
-            ['key' => '2d_design', 'label' => '2D Design'],
-            ['key' => '3d_design', 'label' => '3D Design'],
-            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)'],
-            ['key' => 'construction', 'label' => 'Construction'],
-        ],
+        'stages.phases' => SiteStage::PHASES,
 
         'requests.categories' => ['Equipment', 'Technical RFI', 'Safety', 'Manpower'],
         'requests.priorities' => ['low', 'medium', 'high', 'urgent'],

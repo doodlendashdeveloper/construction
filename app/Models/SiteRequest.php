@@ -84,7 +84,7 @@ class SiteRequest extends Model
         });
     }
 
-    protected function hodName(): Attribute
+    protected function reviewerName(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->reviewer?->name);
     }

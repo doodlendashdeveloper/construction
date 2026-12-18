@@ -2,6 +2,8 @@
 
 use App\Models\DailyLog;
 use App\Models\MediaAttachment;
+use App\Models\Project;
+use App\Models\Site;
 use App\Models\SiteRequest;
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
@@ -22,6 +24,21 @@ function roleUser(string $email): User
     return User::where('email', $email)->firstOrFail();
 }
 
+/**
+ * Minimal valid deliverables payload for stages that require a file.
+ *
+ * @return array<int, array<string, string>>
+ */
+function stageFilePayload(): array
+{
+    return [[
+        'data' => 'data:application/pdf;base64,'.base64_encode('%PDF-1.4 stage submission'),
+        'type' => 'pdf',
+        'name' => 'submission.pdf',
+        'mime' => 'application/pdf',
+    ]];
+}
+
 test('site manager dashboard is role-scoped', function (): void {
     $this->actingAs(roleUser('tariq.m@odconstruction.local'))
         ->get('/dashboard')
@@ -30,7 +47,7 @@ test('site manager dashboard is role-scoped', function (): void {
         ->assertSee('My Workload');
 });
 
-test('site manager only accesses demands, utilizations, and requests modules', function (): void {
+test('site manager accesses demands, utilizations, requests and daily logs only', function (): void {
     $sm = roleUser('tariq.m@odconstruction.local');
     $this->actingAs($sm);
 
@@ -39,9 +56,11 @@ test('site manager only accesses demands, utilizations, and requests modules', f
     $this->get('/demands')->assertOk();
     $this->get('/utilizations')->assertOk();
     $this->get('/requests')->assertOk();
+    $this->get('/daily-logs')->assertOk();
+    $this->get('/daily-logs/create')->assertOk();
 
     // Everything else is forbidden (including ledgers)
-    foreach (['/sites', '/projects', '/daily-logs', '/media', '/documents', '/stages', '/timelines', '/reports', '/approvals', '/users', '/settings', '/export/daily-logs', '/demands/ledger', '/utilizations/ledger'] as $uri) {
+    foreach (['/sites', '/projects', '/media', '/documents', '/stages', '/timelines', '/reports', '/approvals', '/users', '/settings', '/export/daily-logs', '/demands/ledger', '/utilizations/ledger'] as $uri) {
         $this->get($uri)->assertForbidden();
     }
 });
@@ -141,7 +160,7 @@ test('project manager is isolated to assigned projects', function (): void {
         ->assertForbidden();
 });
 
-test('project manager cannot approve operational records', function (): void {
+test('project manager approves operational records for any site', function (): void {
     $pm = User::factory()->create([
         'name' => 'Test PM 2',
         'email' => 'pm.test2@odconstruction.local',
@@ -157,16 +176,47 @@ test('project manager cannot approve operational records', function (): void {
         'category' => 'Safety',
         'title' => 'PM approval attempt',
         'priority' => 'medium',
-        'description' => 'Should not be reviewable by a project manager.',
+        'description' => 'Reviewed by the project manager.',
         'status' => 'pending',
     ]);
 
     $this->actingAs($pm)
         ->post(route('requests.review', $request->id), [
             'decision' => 'approved',
-            'hod_remarks' => 'Attempted approval.',
+            'hod_remarks' => 'Approved by PM.',
         ])
-        ->assertForbidden();
+        ->assertRedirect(route('requests.show', $request->id));
+
+    expect($request->fresh()->status)->toBe('approved');
+});
+
+test('project manager cannot approve a request they submitted', function (): void {
+    $pm = User::factory()->create([
+        'name' => 'Test PM 3',
+        'email' => 'pm.test3@odconstruction.local',
+        'role' => 'Project Manager',
+        'status' => 'active',
+    ]);
+
+    $request = SiteRequest::create([
+        'site_id' => 1,
+        'requested_by_user_id' => $pm->id,
+        'code' => 'REQ-TEST-002',
+        'category' => 'Safety',
+        'title' => 'Self-review attempt',
+        'priority' => 'medium',
+        'description' => 'PM cannot review own request.',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($pm)
+        ->post(route('requests.review', $request->id), [
+            'decision' => 'approved',
+            'hod_remarks' => 'Self approval.',
+        ])
+        ->assertSessionHas('error');
+
+    expect($request->fresh()->status)->toBe('pending');
 });
 
 test('admin retains full access', function (): void {
@@ -217,5 +267,301 @@ test('progress report is accessible to upper roles only', function (): void {
     // Site Manager - forbidden
     $this->actingAs(roleUser('tariq.m@odconstruction.local'))
         ->get('/reports/progress')
+        ->assertForbidden();
+});
+
+test('architect accesses design modules only on assigned sites', function (): void {
+    $architect = roleUser('usman.t@odconstruction.local');
+    $this->actingAs($architect);
+
+    // Allowed modules
+    $this->get('/dashboard')->assertOk();
+    $this->get('/projects')->assertOk();
+    $this->get('/sites')->assertOk();
+    $this->get('/stages')->assertOk();
+    $this->get('/media')->assertOk();
+    $this->get('/documents')->assertOk();
+    $this->get('/daily-logs')->assertOk();
+
+    // Forbidden modules
+    foreach (['/demands', '/utilizations', '/requests', '/timelines', '/reports', '/approvals', '/users', '/settings', '/export/sites'] as $uri) {
+        $this->get($uri)->assertForbidden();
+    }
+});
+
+test('architect can update design stages but not approve them', function (): void {
+    $architect = roleUser('usman.t@odconstruction.local');
+    $this->actingAs($architect);
+
+    // Architect submits 2D design for review on assigned site 1
+    // (design stages require remarks + a file deliverable on review)
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => '2d_design',
+        'status' => 'under_review',
+        'progress' => 90,
+        'remarks' => '2D floor plans issued for review.',
+        'deliverables' => stageFilePayload(),
+    ])->assertRedirect(route('stages.index'));
+
+    // Architect cannot approve their own submission
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => '2d_design',
+        'status' => 'approved',
+        'progress' => 100,
+        'remarks' => 'Attempted self-approval.',
+        'deliverables' => stageFilePayload(),
+    ])->assertSessionHas('error');
+
+    // Architect cannot touch BOQ or construction stages
+    foreach (['boq', 'finishing'] as $stage) {
+        $this->post(route('stages.update'), [
+            'site_id' => 1,
+            'stage' => $stage,
+            'status' => 'in_progress',
+            'progress' => 10,
+        ])->assertSessionHas('error');
+    }
+});
+
+test('project director approves design stages and sees all sites', function (): void {
+    $director = roleUser('sana.iqbal@odconstruction.local');
+    $this->actingAs($director);
+
+    $this->get('/sites')->assertOk()->assertSee('Site Alpha');
+    $this->get('/projects')->assertOk();
+    $this->get('/settings')->assertForbidden();
+    $this->get('/users')->assertForbidden();
+
+    // Director approves the architect's 2D submission
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => '2d_design',
+        'status' => 'approved',
+        'progress' => 100,
+        'remarks' => 'Design approved for construction.',
+        'deliverables' => stageFilePayload(),
+    ])->assertRedirect(route('stages.index'));
+
+    // Director cannot approve BOQ — that is the HOD's role
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'boq',
+        'status' => 'approved',
+        'progress' => 100,
+    ])->assertSessionHas('error');
+});
+
+test('hod approves boq stage but not operational records', function (): void {
+    $hod = roleUser('farhan.ali@odconstruction.local');
+    $this->actingAs($hod);
+
+    // HOD approves BOQ (design phase already completed on seeded site 1)
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'boq',
+        'status' => 'approved',
+        'progress' => 100,
+        'remarks' => 'BOQ rates verified.',
+        'deliverables' => stageFilePayload(),
+    ])->assertRedirect(route('stages.index'));
+
+    // HOD cannot approve design stages (Director's job)
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => '3d_design',
+        'status' => 'approved',
+        'progress' => 100,
+    ])->assertSessionHas('error');
+
+    // HOD's only stage power is BOQ approval — no update rights anywhere,
+    // including stages outside the configured lifecycle ('custom' bucket).
+    $this->assertFalse($hod->canUpdateStage('boq'));
+    $this->assertFalse($hod->canUpdateStage('custom_stage'));
+    $this->assertFalse($hod->canApproveStage('custom_stage'));
+
+    // HOD cannot review site requests anymore
+    $request = SiteRequest::create([
+        'site_id' => 1,
+        'requested_by_user_id' => roleUser('tariq.m@odconstruction.local')->id,
+        'code' => 'REQ-TEST-003',
+        'category' => 'Safety',
+        'title' => 'HOD review attempt',
+        'priority' => 'medium',
+        'description' => 'HOD no longer approves operational records.',
+        'status' => 'pending',
+    ]);
+
+    $this->post(route('requests.review', $request->id), [
+        'decision' => 'approved',
+        'hod_remarks' => 'Attempted HOD approval.',
+    ])->assertForbidden();
+});
+
+test('project manager runs construction stage and approves completion', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local'); // seeded PM assigned to projects 1 & 2
+    $this->actingAs($pm);
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'in_progress',
+        'progress' => 50,
+    ])->assertRedirect(route('stages.index'));
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'completed',
+        'progress' => 100,
+    ])->assertRedirect(route('stages.index'));
+
+    // PM cannot touch design stages
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => '2d_design',
+        'status' => 'in_progress',
+        'progress' => 10,
+    ])->assertSessionHas('error');
+});
+
+test('site manager can submit a daily log', function (): void {
+    $sm = roleUser('tariq.m@odconstruction.local');
+    $this->actingAs($sm);
+
+    $this->post(route('daily-logs.store'), [
+        'site_id' => 1,
+        'report_date' => '2026-12-17',
+        'title' => 'Slab pour day 3',
+        'supervisor_name' => 'Imran Khalid',
+        'worker_count' => 30,
+        'work_summary' => 'Continued slab reinforcement and shuttering checks.',
+    ])->assertSessionDoesntHaveErrors();
+
+    $this->assertDatabaseHas('daily_logs', ['title' => 'Slab pour day 3', 'user_id' => $sm->id]);
+});
+
+test('project team sync assigns and removes architects and pms only', function (): void {
+    $director = roleUser('sana.iqbal@odconstruction.local');
+    $architect = roleUser('usman.t@odconstruction.local');
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $sm = User::factory()->create([
+        'name' => 'Fresh SM',
+        'email' => 'fresh.sm@odconstruction.local',
+        'role' => 'Site Manager',
+        'status' => 'active',
+    ]);
+
+    $project = Project::findOrFail(3); // project 3 has no seeded team members
+
+    // Director assigns architect + PM; SM id is ignored (not a team role)
+    $this->actingAs($director)
+        ->post(route('projects.team', $project->id), [
+            'user_ids' => [$architect->id, $pm->id, $sm->id],
+        ])
+        ->assertRedirect(route('projects.show', $project->id));
+
+    expect($project->assignees()->where('users.id', $architect->id)->exists())->toBeTrue()
+        ->and($project->assignees()->where('users.id', $pm->id)->exists())->toBeTrue()
+        ->and($project->assignees()->where('users.id', $sm->id)->exists())->toBeFalse();
+
+    // Removing the PM detaches only team-role rows
+    $this->actingAs($director)
+        ->post(route('projects.team', $project->id), [
+            'user_ids' => [$architect->id],
+        ])
+        ->assertRedirect(route('projects.show', $project->id));
+
+    expect($project->assignees()->where('users.id', $pm->id)->exists())->toBeFalse()
+        ->and($project->assignees()->where('users.id', $architect->id)->exists())->toBeTrue();
+});
+
+test('project team membership grants architect project and site visibility', function (): void {
+    $director = roleUser('sana.iqbal@odconstruction.local');
+    $architect = roleUser('usman.t@odconstruction.local');
+    $project = Project::findOrFail(3); // not assigned to the architect
+    $site = $project->sites()->firstOrFail();
+
+    // Before team assignment the project page is forbidden
+    $this->actingAs($architect)->get(route('projects.show', $project->id))->assertForbidden();
+
+    // Director assigns the architect to the project team
+    $this->actingAs($director)
+        ->post(route('projects.team', $project->id), ['user_ids' => [$architect->id]])
+        ->assertRedirect(route('projects.show', $project->id));
+
+    // Architect now sees the project and every site inside it
+    $this->actingAs($architect)
+        ->get(route('projects.show', $project->id))
+        ->assertOk()
+        ->assertSee($site->name);
+
+    expect($architect->fresh()->canAccessSite($site->id))->toBeTrue()
+        ->and($architect->fresh()->visibleSites()->modelKeys())->toContain($site->id);
+});
+
+test('site assignee sync grants architect access and restricts pm to site managers', function (): void {
+    $director = roleUser('sana.iqbal@odconstruction.local');
+    $architect = roleUser('usman.t@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+    $site = Site::findOrFail(3); // site 3 is not assigned to the architect
+
+    // Director assigns the architect to site 3
+    $this->actingAs($director)
+        ->put(route('sites.update', $site->id), [
+            'name' => $site->name,
+            'status' => $site->status,
+            'assignee_ids' => [$architect->id, $sm->id],
+        ])
+        ->assertRedirect(route('sites.show', $site->id));
+
+    expect($site->assignees()->where('users.id', $architect->id)->exists())->toBeTrue();
+
+    $this->actingAs($architect)->get(route('sites.show', $site->id))->assertOk();
+});
+
+test('project manager assigns site managers to sites in their project', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local'); // seeded PM on projects 1 & 2
+    $sm = roleUser('tariq.m@odconstruction.local');
+    $site = Site::findOrFail(1);
+
+    $this->actingAs($pm)
+        ->post(route('projects.sites.assign-manager', [$site->project_id, $site->id]), [
+            'manager_id' => $sm->id,
+        ])
+        ->assertRedirect(route('projects.show', $site->project_id));
+
+    expect($site->fresh()->manager_id)->toBe($sm->id)
+        ->and($site->assignees()->where('users.id', $sm->id)->exists())->toBeTrue();
+
+    // Clearing the assignment works too.
+    $this->actingAs($pm)
+        ->post(route('projects.sites.assign-manager', [$site->project_id, $site->id]), [
+            'manager_id' => null,
+        ])
+        ->assertRedirect(route('projects.show', $site->project_id));
+
+    expect($site->fresh()->manager_id)->toBeNull();
+});
+
+test('site manager assignment is blocked outside project access and for field roles', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+    $project = Project::findOrFail(3); // not assigned to the PM
+    $site = $project->sites()->firstOrFail();
+
+    // PM cannot touch sites of projects they cannot access.
+    $this->actingAs($pm)
+        ->post(route('projects.sites.assign-manager', [$project->id, $site->id]), [
+            'manager_id' => $sm->id,
+        ])
+        ->assertForbidden();
+
+    // Field roles cannot manage assignments at all.
+    $this->actingAs($sm)
+        ->post(route('projects.sites.assign-manager', [1, Site::findOrFail(1)->id]), [
+            'manager_id' => $sm->id,
+        ])
         ->assertForbidden();
 });

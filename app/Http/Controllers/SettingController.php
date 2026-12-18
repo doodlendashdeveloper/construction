@@ -24,6 +24,7 @@ class SettingController extends Controller
         return view('settings.index', [
             'settings' => Setting::map(),
             'stages' => SiteStage::configuredStages(),
+            'stagePhases' => SiteStage::configuredPhases(),
         ]);
     }
 
@@ -44,6 +45,15 @@ class SettingController extends Controller
             'stages' => ['nullable', 'array', 'max:12'],
             'stages.*.key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
             'stages.*.label' => ['nullable', 'string', 'max:120'],
+            'stage_phases' => ['nullable', 'array', 'max:10'],
+            'stage_phases.*.key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'stage_phases.*.label' => ['nullable', 'string', 'max:120'],
+            'stage_phases.*.gate' => ['nullable', 'boolean'],
+            'stage_phases.*.stages' => ['nullable', 'array', 'max:15'],
+            'stage_phases.*.stages.*.key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'stage_phases.*.stages.*.label' => ['nullable', 'string', 'max:120'],
+            'stage_phases.*.stages.*.requires' => ['nullable', 'array', 'max:5'],
+            'stage_phases.*.stages.*.requires.*' => ['string', 'in:remarks,file'],
         ]);
 
         $s = $validated['settings'];
@@ -104,21 +114,53 @@ class SettingController extends Controller
             }
         }
 
-        // Construction stages (ordered key/label pairs)
-        $stages = collect($validated['stages'] ?? [])
-            ->map(function (array $row): ?array {
-                $label = trim((string) ($row['label'] ?? ''));
-                $key = trim((string) ($row['key'] ?? '')) ?: Str::slug($label, '_');
+        // Construction lifecycle: grouped phases containing stages
+        $phases = collect($validated['stage_phases'] ?? [])
+            ->map(function (array $phase): ?array {
+                $label = trim((string) ($phase['label'] ?? ''));
+                $key = trim((string) ($phase['key'] ?? '')) ?: Str::slug($label, '_');
 
-                return $label !== '' && $key !== '' ? ['key' => $key, 'label' => $label] : null;
+                if ($label === '' || $key === '') {
+                    return null;
+                }
+
+                $stages = collect($phase['stages'] ?? [])
+                    ->map(function (array $stage): ?array {
+                        $stageLabel = trim((string) ($stage['label'] ?? ''));
+                        $stageKey = trim((string) ($stage['key'] ?? '')) ?: Str::slug($stageLabel, '_');
+
+                        if ($stageLabel === '' || $stageKey === '') {
+                            return null;
+                        }
+
+                        return [
+                            'key' => $stageKey,
+                            'label' => $stageLabel,
+                            'requires' => array_values(array_intersect(
+                                (array) ($stage['requires'] ?? []),
+                                ['remarks', 'file'],
+                            )),
+                        ];
+                    })
+                    ->filter()
+                    ->unique('key')
+                    ->values()
+                    ->all();
+
+                return $stages === [] ? null : [
+                    'key' => $key,
+                    'label' => $label,
+                    'gate' => filter_var($phase['gate'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                    'stages' => $stages,
+                ];
             })
             ->filter()
             ->unique('key')
             ->values()
             ->all();
 
-        if ($stages !== []) {
-            Setting::put('stages.items', $stages);
+        if ($phases !== []) {
+            Setting::put('stages.phases', $phases);
         }
 
         // Notification preferences & upload toggles (checkbox names contain literal dots)

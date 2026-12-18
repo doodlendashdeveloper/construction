@@ -15,9 +15,9 @@
 @endphp
 
 <x-page-header
-    pretitle="ERP Linked Controls"
+    pretitle="Money & Requests"
     :title="$isEdit ? 'Edit Demand ' . $demand['code'] : 'New Construction Demand'"
-    :subtitle="$isEdit ? 'Update demand details and line items.' : 'Create a site-linked fund & material demand for Central ERP authorization.'"
+    :subtitle="$isEdit ? 'Update demand details and line items.' : 'Create a site-linked fund & material demand for approval.'"
     :breadcrumbs="$breadcrumbs"
 />
 
@@ -65,6 +65,7 @@
                         <div class="col-12 col-md-4">
                             <label for="demand_wallet" class="form-label">Wallet Carry-Over (PKR)</label>
                             <input id="demand_wallet" type="number" step="any" min="0" name="wallet_amount" class="form-control tabular-nums" value="{{ old('wallet_amount', $demand?->getRawOriginal('wallet_amount') ?? 0) }}">
+                            <div class="form-text">Unused approved balance carried over from a previous demand — usually 0 for new demands.</div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="demand_payment" class="form-label">Payment Mode</label>

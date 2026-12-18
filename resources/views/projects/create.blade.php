@@ -31,16 +31,16 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
-                        <label for="proj_name" class="form-label required">Project Name</label>
-                        <input id="proj_name" type="text" name="name" class="form-control" placeholder="e.g., Lahore Civic Complex" required>
+                        <label for="proj_name" class="form-label">Project Name</label>
+                        <input id="proj_name" type="text" name="name" class="form-control" placeholder="e.g., Lahore Civic Complex">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_client" class="form-label required">Employer / Client</label>
-                        <input id="proj_client" type="text" name="client" class="form-control" placeholder="e.g., Punjab Infrastructure Authority" required>
+                        <label for="proj_client" class="form-label">Employer / Client</label>
+                        <input id="proj_client" type="text" name="client" class="form-control" placeholder="e.g., Punjab Infrastructure Authority">
                     </div>
                     <div class="col-12 col-md-4">
-                        <label for="proj_city" class="form-label required">Project City</label>
-                        <select id="proj_city" name="city" class="form-select" required>
+                        <label for="proj_city" class="form-label">Project City</label>
+                        <select id="proj_city" name="city" class="form-select">
                             <option value="">Select city...</option>
                             <option value="Lahore">Lahore</option>
                             <option value="Islamabad">Islamabad</option>
@@ -66,16 +66,16 @@
                         <input id="proj_map" type="url" name="location" class="form-control" placeholder="https://maps.google.com/...">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_start" class="form-label required">Start Date</label>
-                        <input id="proj_start" type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                        <label for="proj_start" class="form-label">Start Date</label>
+                        <input id="proj_start" type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}">
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="proj_end" class="form-label">End Date</label>
                         <input id="proj_end" type="date" name="end_date" class="form-control">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_department" class="form-label required">Department Type</label>
-                        <select id="proj_department" name="department" class="form-select" required>
+                        <label for="proj_department" class="form-label">Department Type</label>
+                        <select id="proj_department" name="department" class="form-select">
                             <option value="">Select department...</option>
                             @foreach(\App\Models\Setting::list('projects.departments') as $department)
                                 <option value="{{ $department }}">{{ \Illuminate\Support\Str::headline($department) }}</option>
@@ -83,8 +83,8 @@
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_status" class="form-label required">Project Status</label>
-                        <select id="proj_status" name="status" class="form-select" required>
+                        <label for="proj_status" class="form-label">Project Status</label>
+                        <select id="proj_status" name="status" class="form-select">
                             @foreach(\App\Models\Setting::list('projects.statuses') as $status)
                                 <option value="{{ $status }}" @selected($status === 'active')>{{ \Illuminate\Support\Str::headline($status) }}</option>
                             @endforeach
@@ -108,8 +108,8 @@
                     <div class="border rounded-3 p-3" style="background-color: var(--od-bg-subtle);" data-site-row>
                         <div class="row g-2 align-items-end">
                             <div class="col-12 col-md-4">
-                                <label class="form-label required">Site Name</label>
-                                <input type="text" name="sites[0][name]" class="form-control form-control-sm" placeholder="e.g., Site Alpha — Main Block" required>
+                                <label class="form-label">Site Name</label>
+                                <input type="text" name="sites[0][name]" class="form-control form-control-sm" placeholder="e.g., Site Alpha — Main Block">
                             </div>
                             <div class="col-12 col-md-7">
                                 <label class="form-label">Location / Plot</label>
@@ -131,8 +131,8 @@
             <x-card title="Financial Details" class="mb-3">
                 <div class="row g-3">
                     <div class="col-12">
-                        <label for="proj_budget" class="form-label required">Approved Budget (PKR)</label>
-                        <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" placeholder="0.00" required>
+                        <label for="proj_budget" class="form-label">Approved Budget (PKR)</label>
+                        <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" placeholder="0.00">
                     </div>
                 </div>
             </x-card>

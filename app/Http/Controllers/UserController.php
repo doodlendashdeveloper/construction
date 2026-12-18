@@ -11,6 +11,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
@@ -24,6 +26,7 @@ class UserController extends Controller
         return view('users.index', [
             'users' => User::with('projects', 'authorizedSites')->orderBy('name')->get(),
             'sites' => Site::with('project')->orderBy('name')->get(),
+            'roles' => Role::orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -37,7 +40,7 @@ class UserController extends Controller
         return view('users.create', [
             'projects' => Project::orderBy('name')->get(),
             'sites' => Site::with('project')->orderBy('name')->get(),
-            'roles' => User::ROLES,
+            'roles' => Role::orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -121,7 +124,7 @@ class UserController extends Controller
             'user' => $user,
             'projects' => Project::orderBy('name')->get(),
             'sites' => Site::with('project')->orderBy('name')->get(),
-            'roles' => User::ROLES,
+            'roles' => Role::orderBy('name')->pluck('name'),
         ]);
     }
 
@@ -215,7 +218,7 @@ class UserController extends Controller
             'lname' => ['required', 'string', 'max:100'],
             'email_verified_at' => ['required', 'string', 'in:Yes,No'],
             'gender' => ['required', 'string', 'in:male,female,others'],
-            'city' => ['required', 'string', 'max:100'],
+            'city' => ['nullable', 'string', 'max:100'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ] : [
             'name' => ['required', 'string', 'max:120'],
@@ -229,7 +232,7 @@ class UserController extends Controller
             'postal_code' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'about' => ['nullable', 'string', 'max:2000'],
-            'role' => ['required', 'string', 'in:'.implode(',', User::ROLES)],
+            'role' => ['required', 'string', Rule::exists('roles', 'name')],
             'status' => ['nullable', 'string', 'in:active,suspended'],
             'project_ids' => ['nullable', 'array'],
             'project_ids.*' => ['integer', 'exists:projects,id'],

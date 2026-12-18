@@ -32,7 +32,7 @@ test('site stage durations can be configured on site update', function (): void 
                 '2d_design' => 4,
                 '3d_design' => 4,
                 'boq' => 6,
-                'construction' => 20,
+                'finishing' => 20,
             ],
         ])
         ->assertRedirect(route('sites.show', $site->id));
@@ -45,7 +45,7 @@ test('site stage durations can be configured on site update', function (): void 
 
     $this->assertDatabaseHas('site_stages', [
         'site_id' => $site->id,
-        'stage' => 'construction',
+        'stage' => 'finishing',
         'planned_duration_days' => 20,
     ]);
 });

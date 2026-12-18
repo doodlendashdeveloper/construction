@@ -48,7 +48,11 @@
                 @forelse($documents as $doc)
                     <tr>
                         <td>
-                            <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+                            @if($doc->media_type === 'pdf')
+                                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+                            @else
+                                <i class="bi bi-file-earmark-text text-secondary me-1"></i>
+                            @endif
                             <span class="fw-semibold">{{ $doc->filename }}</span>
                         </td>
                         <td>{{ $doc->site?->name ?? '—' }}</td>
@@ -57,6 +61,8 @@
                                 Daily Log #{{ $doc->daily_log_id }}
                             @elseif($doc->site_request_id)
                                 Request
+                            @elseif($doc->site_stage_id)
+                                Stage: {{ $doc->siteStage?->label ?? 'Deliverable' }}
                             @else
                                 Site upload
                             @endif

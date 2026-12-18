@@ -7,6 +7,7 @@ use App\Models\Demand;
 use App\Models\PhaseTimeline;
 use App\Models\Site;
 use App\Models\SiteRequest;
+use App\Models\SiteStage;
 use App\Models\User;
 use App\Models\Utilization;
 use App\Support\DashboardStats;
@@ -49,12 +50,20 @@ class DashboardController extends Controller
         }
 
         $roleFocus = null;
-        if ($user->isHod()) {
+        if ($user->isProjectDirector()) {
+            $roleFocus = [
+                'kind' => 'director',
+                'projects' => $user->visibleProjects()->count(),
+                'pending_design_reviews' => SiteStage::whereIn('stage', ['2d_design', '3d_design'])
+                    ->where('status', 'under_review')->count(),
+                'pending_boq' => SiteStage::where('stage', 'boq')
+                    ->whereIn('status', ['in_progress', 'under_review'])->count(),
+            ];
+        } elseif ($user->isHod()) {
             $roleFocus = [
                 'kind' => 'hod',
-                'pending_requests' => SiteRequest::where('status', 'pending')->count(),
-                'pending_demands' => Demand::where('status', 'pending')->count(),
-                'pending_utilizations' => Utilization::where('status', 'pending')->count(),
+                'pending_boq_reviews' => SiteStage::where('stage', 'boq')
+                    ->where('status', 'under_review')->count(),
             ];
         } elseif ($user->isProjectManager()) {
             $roleFocus = [
@@ -65,6 +74,12 @@ class DashboardController extends Controller
                     'code' => $p->code,
                     'sites_count' => $p->sites->count(),
                 ])->values()->all(),
+                'pending_requests' => SiteRequest::where('status', 'pending')->count(),
+                'pending_demands' => Demand::where('status', 'pending')->count(),
+                'pending_utilizations' => Utilization::where('status', 'pending')->count(),
+                'pending_logs' => DailyLog::where('status', 'submitted')
+                    ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                    ->count(),
             ];
         } elseif ($user->isSiteManager()) {
             $mySiteIds = $siteIds ?? [];
@@ -79,6 +94,7 @@ class DashboardController extends Controller
                     ->where('requested_by_user_id', $user->id)->count(),
                 'my_approved_demands' => Demand::where('status', 'approved')
                     ->where('created_by_user_id', $user->id)->count(),
+                'my_logs' => DailyLog::where('user_id', $user->id)->count(),
             ];
         }
 

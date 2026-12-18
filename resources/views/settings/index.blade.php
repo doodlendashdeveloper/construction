@@ -264,26 +264,57 @@
 
                 {{-- Stages --}}
                 <div class="tab-pane fade" id="tab-stages" role="tabpanel">
-                    <x-card title="Construction Stages" subtitle="Ordered lifecycle stages auto-created for every new site">
-                        <div id="stageRows">
-                            @foreach($stages as $stageKey => $stage)
-                                <div class="row g-2 mb-2 align-items-center stage-row">
-                                    <div class="col-5">
-                                        <input type="text" name="stages[{{ $loop->index }}][label]" class="form-control" placeholder="Stage label" value="{{ $stage['label'] }}" maxlength="120" required>
+                    <x-card title="Construction Lifecycle" subtitle="Ordered phases and their stages — auto-created for every site. Gated phases unlock only after earlier phases complete.">
+                        <div id="phaseGroups">
+                            @foreach($stagePhases as $phaseIndex => $phase)
+                                <div class="border rounded p-3 mb-3 phase-group">
+                                    <div class="row g-2 mb-2 align-items-center">
+                                        <div class="col-4">
+                                            <input type="text" name="stage_phases[{{ $phaseIndex }}][label]" class="form-control" placeholder="Phase label" value="{{ $phase['label'] }}" maxlength="120" required>
+                                        </div>
+                                        <div class="col-3">
+                                            <input type="text" name="stage_phases[{{ $phaseIndex }}][key]" class="form-control font-mono-code" placeholder="phase_key" value="{{ $phase['key'] }}" maxlength="60">
+                                        </div>
+                                        <div class="col-3 form-check ms-2">
+                                            <input type="checkbox" class="form-check-input" id="phase_gate_{{ $phaseIndex }}" name="stage_phases[{{ $phaseIndex }}][gate]" value="1" {{ ($phase['gate'] ?? true) ? 'checked' : '' }}>
+                                            <label class="form-check-label small" for="phase_gate_{{ $phaseIndex }}">Gate (requires earlier phases complete)</label>
+                                        </div>
+                                        <div class="col-2 text-end">
+                                            <button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest('.phase-group').remove()"><i class="bi bi-trash"></i></button>
+                                        </div>
                                     </div>
-                                    <div class="col-4">
-                                        <input type="text" name="stages[{{ $loop->index }}][key]" class="form-control font-mono-code" placeholder="stage_key" value="{{ $stageKey }}" maxlength="60">
+                                    <div class="stage-rows ms-3">
+                                        @foreach($phase['stages'] as $stageIndex => $stage)
+                                            <div class="row g-2 mb-2 align-items-center stage-row">
+                                                <div class="col-4">
+                                                    <input type="text" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][label]" class="form-control" placeholder="Stage label" value="{{ $stage['label'] }}" maxlength="120" required>
+                                                </div>
+                                                <div class="col-3">
+                                                    <input type="text" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][key]" class="form-control font-mono-code" placeholder="stage_key" value="{{ $stage['key'] }}" maxlength="60">
+                                                </div>
+                                                <div class="col-3 d-flex gap-3" style="font-size: 0.8rem;">
+                                                    <div class="form-check">
+                                                        <input type="checkbox" class="form-check-input" id="req_remarks_{{ $phaseIndex }}_{{ $stageIndex }}" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][requires][]" value="remarks" {{ in_array('remarks', $stage['requires'] ?? [], true) ? 'checked' : '' }}>
+                                                        <label class="form-check-label" for="req_remarks_{{ $phaseIndex }}_{{ $stageIndex }}">Remarks</label>
+                                                    </div>
+                                                    <div class="form-check">
+                                                        <input type="checkbox" class="form-check-input" id="req_file_{{ $phaseIndex }}_{{ $stageIndex }}" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][requires][]" value="file" {{ in_array('file', $stage['requires'] ?? [], true) ? 'checked' : '' }}>
+                                                        <label class="form-check-label" for="req_file_{{ $phaseIndex }}_{{ $stageIndex }}">File</label>
+                                                    </div>
+                                                </div>
+                                                <div class="col-1 text-end">
+                                                    <button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest('.stage-row').remove()"><i class="bi bi-trash"></i></button>
+                                                </div>
+                                            </div>
+                                        @endforeach
                                     </div>
-                                    <div class="col-2 text-muted small">#{{ $loop->iteration }}</div>
-                                    <div class="col-1 text-end">
-                                        <button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest('.stage-row').remove()"><i class="bi bi-trash"></i></button>
-                                    </div>
+                                    <button type="button" class="btn btn-sm btn-light border ms-3 add-stage-btn"><i class="bi bi-plus-lg"></i> Add Stage</button>
                                 </div>
                             @endforeach
                         </div>
-                        <button type="button" class="btn btn-sm btn-light border" id="addStageBtn"><i class="bi bi-plus-lg"></i> Add Stage</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="addPhaseBtn"><i class="bi bi-plus-lg"></i> Add Phase</button>
                         <div class="form-text mt-2">
-                            The key identifies the stage in the database — keep existing keys unchanged for stages already in use. Renaming a label is safe; changing a key creates a new stage going forward.
+                            Keys identify stages in the database — keep existing keys unchanged for stages already in use. Renaming a label is safe; changing a key creates a new stage going forward. Required fields (Remarks/File) are enforced when a stage moves to Under Review, Approved, or Completed.
                         </div>
                     </x-card>
                 </div>
@@ -672,21 +703,63 @@
 
     updateOdPreview();
 
-    // Stage rows
-    const rows = document.getElementById('stageRows');
-    const addBtn = document.getElementById('addStageBtn');
-    if (rows && addBtn) {
-        let index = rows.querySelectorAll('.stage-row').length;
-        addBtn.addEventListener('click', () => {
+    // Lifecycle phase + stage rows (grouped editor)
+    const phaseContainer = document.getElementById('phaseGroups');
+    let stageIndexCounter = 1000;
+
+    const nextPhaseIndex = () => {
+        const existing = phaseContainer?.querySelectorAll('.phase-group') || [];
+        let max = -1;
+        existing.forEach((group) => {
+            const match = group.innerHTML.match(/stage_phases\[(\d+)\]/);
+            if (match) {
+                max = Math.max(max, parseInt(match[1], 10));
+            }
+        });
+        return max + 1;
+    };
+
+    const stageRowHtml = (phaseIndex, stageIndex) =>
+        '<div class="row g-2 mb-2 align-items-center stage-row">' +
+            '<div class="col-4"><input type="text" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][label]" class="form-control" placeholder="Stage label" maxlength="120"></div>' +
+            '<div class="col-3"><input type="text" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][key]" class="form-control font-mono-code" placeholder="stage_key" maxlength="60"></div>' +
+            '<div class="col-3 d-flex gap-3" style="font-size: 0.8rem;">' +
+                '<div class="form-check"><input type="checkbox" class="form-check-input" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][requires][]" value="remarks"><label class="form-check-label">Remarks</label></div>' +
+                '<div class="form-check"><input type="checkbox" class="form-check-input" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][requires][]" value="file"><label class="form-check-label">File</label></div>' +
+            '</div>' +
+            '<div class="col-1 text-end"><button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest(\'.stage-row\').remove()"><i class="bi bi-trash"></i></button></div>' +
+        '</div>';
+
+    const phaseGroupHtml = (phaseIndex) =>
+        '<div class="border rounded p-3 mb-3 phase-group">' +
+            '<div class="row g-2 mb-2 align-items-center">' +
+                '<div class="col-4"><input type="text" name="stage_phases[' + phaseIndex + '][label]" class="form-control" placeholder="Phase label" maxlength="120"></div>' +
+                '<div class="col-3"><input type="text" name="stage_phases[' + phaseIndex + '][key]" class="form-control font-mono-code" placeholder="phase_key" maxlength="60"></div>' +
+                '<div class="col-3 form-check ms-2"><input type="checkbox" class="form-check-input" id="phase_gate_' + phaseIndex + '" name="stage_phases[' + phaseIndex + '][gate]" value="1" checked><label class="form-check-label small" for="phase_gate_' + phaseIndex + '">Gate (requires earlier phases complete)</label></div>' +
+                '<div class="col-2 text-end"><button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest(\'.phase-group\').remove()"><i class="bi bi-trash"></i></button></div>' +
+            '</div>' +
+            '<div class="stage-rows ms-3">' + stageRowHtml(phaseIndex, 0) + '</div>' +
+            '<button type="button" class="btn btn-sm btn-light border ms-3 add-stage-btn"><i class="bi bi-plus-lg"></i> Add Stage</button>' +
+        '</div>';
+
+    if (phaseContainer) {
+        phaseContainer.addEventListener('click', (event) => {
+            const addStageBtn = event.target.closest('.add-stage-btn');
+            if (addStageBtn) {
+                const group = addStageBtn.closest('.phase-group');
+                const phaseIndex = parseInt(group.innerHTML.match(/stage_phases\[(\d+)\]/)[1], 10);
+                const rows = group.querySelector('.stage-rows');
+                const div = document.createElement('div');
+                div.innerHTML = stageRowHtml(phaseIndex, stageIndexCounter++);
+                rows.appendChild(div.firstElementChild);
+                return;
+            }
+        });
+
+        document.getElementById('addPhaseBtn')?.addEventListener('click', () => {
             const div = document.createElement('div');
-            div.className = 'row g-2 mb-2 align-items-center stage-row';
-            div.innerHTML =
-                '<div class="col-5"><input type="text" name="stages[' + index + '][label]" class="form-control" placeholder="Stage label" maxlength="120"></div>' +
-                '<div class="col-4"><input type="text" name="stages[' + index + '][key]" class="form-control font-mono-code" placeholder="stage_key" maxlength="60"></div>' +
-                '<div class="col-2 text-muted small"></div>' +
-                '<div class="col-1 text-end"><button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest(\'.stage-row\').remove()"><i class="bi bi-trash"></i></button></div>';
-            rows.appendChild(div);
-            index++;
+            div.innerHTML = phaseGroupHtml(nextPhaseIndex());
+            phaseContainer.appendChild(div.firstElementChild);
         });
     }
 })();

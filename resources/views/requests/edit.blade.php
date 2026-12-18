@@ -22,7 +22,7 @@
             <x-card title="Request Specification" class="mb-3">
                 <div class="od-form-section">
                     <h3>Request Information</h3>
-                    <span class="text-muted small">Routed to HOD</span>
+                    <span class="text-muted small">Routed to Project Manager</span>
                 </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
@@ -75,7 +75,7 @@
         <div class="col-12 col-lg-4">
             <x-card title="Approval Routing">
                 <p class="small text-secondary mb-3">
-                    This request remains <strong>Pending</strong> and will be routed to the designated <strong>Head of Department (HOD)</strong> for approval or rejection with remarks.
+                    This request remains <strong>Pending</strong> and will be routed to the designated <strong>Project Manager</strong> for approval or rejection with remarks.
                 </p>
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary" data-loading-text="Saving Changes...">

@@ -6,13 +6,13 @@
 <x-page-header
     pretitle="Analytics & Access"
     title="Users & Site Access Control"
-    subtitle="Manage product-specific roles and per-site access assignments for ERP-authenticated personnel."
+    subtitle="Manage product-specific roles and per-site access assignments for company personnel."
     :count="count($users)"
     :breadcrumbs="[['label' => 'Users & Access']]"
 >
     <x-slot:actions>
-        <button type="button" class="btn btn-light border" onclick="window.odToast('ERP user sync will activate once Central API is connected.', 'primary')">
-            <i class="bi bi-arrow-repeat"></i> Sync ERP Users
+        <button type="button" class="btn btn-light border" onclick="window.odToast('User sync will activate once the central API is connected.', 'primary')">
+            <i class="bi bi-arrow-repeat"></i> Sync Users
         </button>
         <a href="{{ route('users.create') }}" class="btn btn-primary">
             <i class="bi bi-person-plus"></i> New User
@@ -25,10 +25,9 @@
         <x-slot:filters>
             <select class="form-select form-select-sm w-auto" data-filter-select="role" aria-label="Filter by role">
                 <option value="">All Roles</option>
-                <option value="Administrator">Administrator</option>
-                <option value="HOD">HOD</option>
-                <option value="Project Manager">Project Manager</option>
-                <option value="Site Manager">Site Manager</option>
+                @foreach($roles as $role)
+                    <option value="{{ $role }}">{{ $role }}</option>
+                @endforeach
             </select>
         </x-slot:filters>
     </x-table-toolbar>
@@ -38,7 +37,7 @@
             <thead>
                 <tr>
                     <th>User</th>
-                    <th>ERP ID</th>
+                    <th>Employee ID</th>
                     <th>Role</th>
                     <th>Assigned Sites</th>
                     <th>Status</th>
@@ -117,7 +116,7 @@
                 @empty
                     <tr>
                         <td colspan="6">
-                            <x-empty-state icon="bi-people" title="No authorized users" description="Users synced from Central ERP will appear here." />
+                            <x-empty-state icon="bi-people" title="No authorized users" description="User accounts will appear here once created." />
                         </td>
                     </tr>
                 @endforelse

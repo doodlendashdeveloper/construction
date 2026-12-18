@@ -30,10 +30,15 @@ class ConstructionDataSeeder extends Seeder
 
     public function run(): void
     {
+        $this->call(RolesAndPermissionsSeeder::class);
+
         $admin = User::where('email', 'admin@mail.com')->first();
 
         $hod = $this->user('Engr. Farhan Ali', 'farhan.ali@odconstruction.local', 'ERP-USR-102', '+92 321 4455667', 'Head of Department', 'Engineering & Approvals', 'HOD', true, true);
         $hod->update(['is_protected' => true]);
+        $director = $this->user('Sana Iqbal', 'sana.iqbal@odconstruction.local', 'ERP-USR-101', '+92 300 4455667', 'Project Director', 'Project Leadership', 'Project Director', true, true);
+        $architect = $this->user('Usman Tariq', 'usman.t@odconstruction.local', 'ERP-USR-130', '+92 333 6677889', 'Senior Architect', 'Design', 'Architect', true, false);
+        $pm = $this->user('Asma Noor', 'asma.noor@odconstruction.local', 'ERP-USR-110', '+92 321 9900112', 'Project Manager', 'Project Management', 'Project Manager', true, false);
         $tariq = $this->user('Tariq Mahmood', 'tariq.m@odconstruction.local', 'ERP-USR-118', '+92 301 7788990', 'Site Manager', 'Site Operations', 'Site Manager', true, false);
         $bilal = $this->user('Bilal Qureshi', 'bilal.q@odconstruction.local', 'ERP-USR-125', '+92 333 9988776', 'Site Manager', 'Site Operations', 'Site Manager', true, false);
         $imran = $this->user('Imran Khalid', 'imran.k@odconstruction.local', 'ERP-USR-140', '+92 345 5544332', 'Site Manager', 'Field Supervision', 'Site Manager', false, false);
@@ -54,13 +59,13 @@ class ConstructionDataSeeder extends Seeder
 
         [$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8] = $this->sites($p1, $p2, $p3, $p4, $tariq, $bilal);
 
-        $this->assignUsers($hod, $tariq, $bilal, $imran, [$p1, $p2, $p3, $p4], [$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8]);
+        $this->assignUsers($hod, $director, $architect, $pm, $tariq, $bilal, $imran, [$p1, $p2, $p3, $p4], [$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8]);
 
         $this->stagesAndHistory([$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8], $tariq, $hod);
         $this->timelines([$s1, $s2, $s3, $s4]);
         $this->dailyLogsAndMedia([$s1, $s2], $tariq, $bilal);
-        $this->requests([$s1, $s2, $s3, $s5], $tariq, $bilal, $hod);
-        $this->demandsAndUtilizations([$p1, $p2, $p3, $p4], [$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8], $hod, $tariq);
+        $this->requests([$s1, $s2, $s3, $s5], $tariq, $bilal, $pm);
+        $this->demandsAndUtilizations([$p1, $p2, $p3, $p4], [$s1, $s2, $s3, $s4, $s5, $s6, $s7, $s8], $pm, $tariq);
     }
 
     private function user(string $name, string $email, string $erpId, string $phone, string $title, string $department, string $role, bool $edit, bool $delete): User
@@ -166,10 +171,20 @@ class ConstructionDataSeeder extends Seeder
      * @param  array<int, Project>  $projects
      * @param  array<int, Site>  $sites
      */
-    private function assignUsers(User $hod, User $tariq, User $bilal, User $imran, array $projects, array $sites): void
+    private function assignUsers(User $hod, User $director, User $architect, User $pm, User $tariq, User $bilal, User $imran, array $projects, array $sites): void
     {
         $hod->projects()->sync(collect($projects)->pluck('id'));
         $hod->authorizedSites()->sync(collect($sites)->pluck('id'));
+
+        $director->projects()->sync(collect($projects)->pluck('id'));
+        $director->authorizedSites()->sync(collect($sites)->pluck('id'));
+
+        // Architect: assigned to project 1 and its design-stage sites.
+        $architect->projects()->sync([$projects[0]->id]);
+        $architect->authorizedSites()->sync([$sites[0]->id, $sites[4]->id]);
+
+        // PM: assigned to projects 1 and 2 (all their sites visible).
+        $pm->projects()->sync([$projects[0]->id, $projects[1]->id]);
 
         $tariq->projects()->sync([$projects[0]->id]);
         $tariq->authorizedSites()->sync([$sites[0]->id, $sites[4]->id]);
@@ -186,22 +201,25 @@ class ConstructionDataSeeder extends Seeder
      */
     private function stagesAndHistory(array $sites, User $tariq, User $hod): void
     {
-        // [2d, 3d, boq, construction] => [status, progress]
+        // States follow configured stage order:
+        // 2d_design, 3d_design, boq, dismantling, mep_services,
+        // civil_flooring, finishing, signage_branding, handover
+        // Missing trailing entries default to not_started.
         $matrix = [
-            [$sites[0], [['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 72]]],
+            [$sites[0], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 60], ['in_progress', 45], ['not_started', 0]]],
             [$sites[1], [['completed', 100], ['completed', 100], ['in_progress', 48], ['not_started', 0]]],
             [$sites[2], [['completed', 100], ['in_progress', 22], ['not_started', 0], ['not_started', 0]]],
-            [$sites[3], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100]]],
+            [$sites[3], array_fill(0, 9, ['completed', 100])],
             [$sites[4], [['in_progress', 35], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
             [$sites[5], [['in_progress', 15], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
-            [$sites[6], [['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 60]]],
+            [$sites[6], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 55], ['not_started', 0]]],
             [$sites[7], [['in_progress', 5], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
         ];
 
         foreach ($matrix as [$site, $stageStates]) {
             $i = 0;
-            foreach (SiteStage::STAGES as $key => $meta) {
-                [$status, $progress] = $stageStates[$i];
+            foreach (SiteStage::configuredStages() as $key => $meta) {
+                [$status, $progress] = $stageStates[$i] ?? ['not_started', 0];
                 $i++;
 
                 SiteStage::updateOrCreate(
@@ -218,18 +236,19 @@ class ConstructionDataSeeder extends Seeder
         }
 
         foreach ([$sites[0], $sites[2], $sites[6]] as $site) {
-            $construction = $site->stages()->where('stage', 'construction')->first()
+            $active = $site->stages()->where('stage', 'finishing')->first()
+                ?? $site->stages()->where('stage', 'mep_services')->first()
                 ?? $site->stages()->where('stage', '3d_design')->first()
                 ?? $site->stages()->first();
 
             StageHistory::create([
                 'site_id' => $site->id,
-                'site_stage_id' => $construction?->id,
-                'stage_label' => $construction?->label ?? 'Stage',
+                'site_stage_id' => $active?->id,
+                'stage_label' => $active?->label ?? 'Stage',
                 'from_status' => 'in_progress',
-                'to_status' => $construction?->status ?? 'in_progress',
-                'from_progress' => max(0, ($construction?->progress ?? 10) - 10),
-                'to_progress' => $construction?->progress ?? 10,
+                'to_status' => $active?->status ?? 'in_progress',
+                'from_progress' => max(0, ($active?->progress ?? 10) - 10),
+                'to_progress' => $active?->progress ?? 10,
                 'user_id' => $tariq->id,
                 'actor' => $tariq->name.' (Site Manager)',
                 'remarks' => 'Weekly progress verification completed.',
@@ -351,15 +370,15 @@ class ConstructionDataSeeder extends Seeder
     /**
      * @param  array<int, Site>  $sites
      */
-    private function requests(array $sites, User $tariq, User $bilal, User $hod): void
+    private function requests(array $sites, User $tariq, User $bilal, User $pm): void
     {
         [$s1, $s2, $s3, $s5] = $sites;
 
         $defs = [
             [$s1, 'Equipment', 'Additional Concrete Pump Allocation for Slab Pour', 'high', 'pending', $tariq, null, null, 'Need pump truck for 6th floor pour on 14 Dec; current unit booked until 20 Dec.'],
             [$s3, 'Safety', 'Scaffold Netting Replacement — East Wing', 'urgent', 'pending', $bilal, null, null, 'Wind damage to safety netting on levels 3–4; replacement nets required before next shift.'],
-            [$s2, 'Manpower', 'Additional MEP Fitters for Podium MEP Rough-in', 'medium', 'approved', $bilal, $hod, 'Approved — mobilize 6 fitters from 16 Dec.', 'Current crew of 4 insufficient for concurrent podiuum MEP rough-in schedule.'],
-            [$s5, 'Technical RFI', 'Clarification on Retaining Wall Drainage Detail', 'low', 'rejected', $tariq, $hod, 'Rejected — refer to structural drawing S-204 rev C for drainage falls.', 'Please confirm drainage fall direction at grid line W3 per approved BOQ.'],
+            [$s2, 'Manpower', 'Additional MEP Fitters for Podium MEP Rough-in', 'medium', 'approved', $bilal, $pm, 'Approved — mobilize 6 fitters from 16 Dec.', 'Current crew of 4 insufficient for concurrent podiuum MEP rough-in schedule.'],
+            [$s5, 'Technical RFI', 'Clarification on Retaining Wall Drainage Detail', 'low', 'rejected', $tariq, $pm, 'Rejected — refer to structural drawing S-204 rev C for drainage falls.', 'Please confirm drainage fall direction at grid line W3 per approved BOQ.'],
         ];
 
         foreach ($defs as $i => [$site, $category, $title, $priority, $status, $requester, $reviewer, $remarks, $desc]) {
@@ -386,7 +405,7 @@ class ConstructionDataSeeder extends Seeder
      * @param  array<int, Project>  $projects
      * @param  array<int, Site>  $sites
      */
-    private function demandsAndUtilizations(array $projects, array $sites, User $hod, User $tariq): void
+    private function demandsAndUtilizations(array $projects, array $sites, User $pm, User $tariq): void
     {
         $heads = [
             'Ready-Mix Concrete' => ['vendor' => 'Fecto Readymix (Pvt) Ltd', 'rate' => 18500, 'unit' => 'm3'],
@@ -428,7 +447,7 @@ class ConstructionDataSeeder extends Seeder
                     'description' => "Monthly material & labor demand for {$site->name} — {$project->name}.",
                     'status' => $status,
                     'created_by_user_id' => $tariq->id,
-                    'approved_by_user_id' => $status === 'pending' ? null : $hod->id,
+                    'approved_by_user_id' => $status === 'pending' ? null : $pm->id,
                     'approved_at' => $status === 'pending' ? null : $date->copy()->addDays(2),
                 ]
             );
@@ -486,7 +505,7 @@ class ConstructionDataSeeder extends Seeder
                     'date' => $date->toDateString(),
                     'description' => "Site drawdown against {$demand->code} — {$headName}.",
                     'status' => $status,
-                    'approved_by_user_id' => $status === 'pending' ? null : $hod->id,
+                    'approved_by_user_id' => $status === 'pending' ? null : $pm->id,
                     'approved_at' => $status === 'pending' ? null : $date->copy()->addDays(1),
                 ]
             );

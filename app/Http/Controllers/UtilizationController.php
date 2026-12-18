@@ -77,7 +77,7 @@ class UtilizationController extends Controller
         }
 
         if (($validated['status'] ?? 'pending') !== 'pending' && ! $request->user()->canApproveOperationally()) {
-            return back()->with('error', 'Only the HOD or an Administrator can set an operational approval status.')->withInput();
+            return back()->with('error', 'Only a Project Manager or an Administrator can set an operational approval status.')->withInput();
         }
 
         $scopeDemand = Demand::find($validated['demand_id']);
@@ -142,7 +142,7 @@ class UtilizationController extends Controller
      */
     public function edit(Request $request, int $id): View|RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         if ($request->user()->isSiteManager()) {
             return redirect()->route('utilizations.show', $id)->with('error', 'Site Managers cannot edit utilizations.');
@@ -163,7 +163,7 @@ class UtilizationController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         if ($request->user()->isSiteManager()) {
             return back()->with('error', 'Site Managers cannot edit utilizations.');
@@ -182,7 +182,7 @@ class UtilizationController extends Controller
         $validated = $validator->validated();
 
         if (($validated['status'] ?? $utilization->status) !== 'pending' && ! $request->user()->canApproveOperationally()) {
-            return back()->with('error', 'Only the HOD or an Administrator can change an operational approval status.')->withInput();
+            return back()->with('error', 'Only a Project Manager or an Administrator can change an operational approval status.')->withInput();
         }
 
         $scopeDemand = Demand::find($validated['demand_id']);

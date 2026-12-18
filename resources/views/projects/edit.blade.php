@@ -26,16 +26,16 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
-                        <label for="proj_name" class="form-label required">Project Name</label>
-                        <input id="proj_name" type="text" name="name" class="form-control" value="{{ old('name', $project->getRawOriginal('name')) }}" required>
+                        <label for="proj_name" class="form-label">Project Name</label>
+                        <input id="proj_name" type="text" name="name" class="form-control" value="{{ old('name', $project->getRawOriginal('name')) }}">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_client" class="form-label required">Employer / Client</label>
-                        <input id="proj_client" type="text" name="client" class="form-control" value="{{ old('client', $project->getRawOriginal('client')) }}" required>
+                        <label for="proj_client" class="form-label">Employer / Client</label>
+                        <input id="proj_client" type="text" name="client" class="form-control" value="{{ old('client', $project->getRawOriginal('client')) }}">
                     </div>
                     <div class="col-12 col-md-4">
-                        <label for="proj_city" class="form-label required">Project City</label>
-                        <select id="proj_city" name="city" class="form-select" required>
+                        <label for="proj_city" class="form-label">Project City</label>
+                        <select id="proj_city" name="city" class="form-select">
                             <option value="">Select city...</option>
                             @foreach(['Lahore', 'Islamabad', 'Karachi', 'Rawalpindi', 'Multan'] as $city)
                                 <option value="{{ $city }}" @selected(old('city', $project->getRawOriginal('city')) === $city)>{{ $city }}</option>
@@ -59,16 +59,16 @@
                         <input id="proj_map" type="url" name="location" class="form-control" value="{{ old('location', $project->getRawOriginal('location')) }}" placeholder="https://maps.google.com/...">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_start" class="form-label required">Start Date</label>
-                        <input id="proj_start" type="date" name="start_date" class="form-control" value="{{ old('start_date', $project->getRawOriginal('start_date')) }}" required>
+                        <label for="proj_start" class="form-label">Start Date</label>
+                        <input id="proj_start" type="date" name="start_date" class="form-control" value="{{ old('start_date', $project->getRawOriginal('start_date')) }}">
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="proj_end" class="form-label">End Date</label>
                         <input id="proj_end" type="date" name="end_date" class="form-control" value="{{ old('end_date', $project->getRawOriginal('end_date')) }}">
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_department" class="form-label required">Department Type</label>
-                        <select id="proj_department" name="department" class="form-select" required>
+                        <label for="proj_department" class="form-label">Department Type</label>
+                        <select id="proj_department" name="department" class="form-select">
                             <option value="">Select department...</option>
                             @foreach(\App\Models\Setting::list('projects.departments') as $value)
                                 <option value="{{ $value }}" @selected(old('department', $project->getRawOriginal('department')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
@@ -76,8 +76,8 @@
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="proj_status" class="form-label required">Project Status</label>
-                        <select id="proj_status" name="status" class="form-select" required>
+                        <label for="proj_status" class="form-label">Project Status</label>
+                        <select id="proj_status" name="status" class="form-select">
                             @foreach(\App\Models\Setting::list('projects.statuses') as $value)
                                 <option value="{{ $value }}" @selected(old('status', $project->getRawOriginal('status')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
                             @endforeach
@@ -95,8 +95,8 @@
             <x-card title="Financial Details" class="mb-3">
                 <div class="row g-3">
                     <div class="col-12">
-                        <label for="proj_budget" class="form-label required">Approved Budget (PKR)</label>
-                        <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" value="{{ old('budget', $project->getRawOriginal('budget')) }}" required>
+                        <label for="proj_budget" class="form-label">Approved Budget (PKR)</label>
+                        <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" value="{{ old('budget', $project->getRawOriginal('budget')) }}">
                     </div>
                 </div>
             </x-card>

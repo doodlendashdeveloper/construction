@@ -3,6 +3,7 @@
 use App\Models\Demand;
 use App\Models\MediaAttachment;
 use App\Models\PhaseTimeline;
+use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Site;
 use App\Models\SiteRequest;
@@ -52,7 +53,7 @@ test('all frontend module routes render successfully', function (string $uri, st
     'timelines edit' => ['/timelines/1/edit', 'Edit'],
     'site requests index' => ['/requests', 'Site Requests'],
     'site requests create' => ['/requests/create', 'Create Site Request'],
-    'site requests show' => ['/requests/1', 'HOD Decision Panel'],
+    'site requests show' => ['/requests/1', 'Review Decision Panel'],
     'demands index' => ['/demands', 'Construction Demands'],
     'demands create' => ['/demands/create', 'New Construction Demand'],
     'demands show' => ['/demands/1', 'Demand Line Items'],
@@ -71,7 +72,7 @@ test('all frontend module routes render successfully', function (string $uri, st
     'users create' => ['/users/create', 'Create New User'],
     'users show' => ['/users/1', 'Permissions &amp; Site Assignments'],
     'users edit' => ['/users/1/edit', 'Edit User'],
-    'approval queue' => ['/approvals', 'HOD Approval Queue'],
+    'approval queue' => ['/approvals', 'Approval Queue'],
     'approval history' => ['/approvals/history', 'Approval History'],
     'site documents' => ['/documents', 'Site Documents'],
     'site edit' => ['/sites/1/edit', 'Edit'],
@@ -104,9 +105,23 @@ test('administrator can update system settings', function (): void {
             'notifications.email_alerts' => '1',
             'uploads.max_files' => '5',
         ],
-        'stages' => [
-            ['key' => 'design', 'label' => 'Design'],
-            ['key' => 'build', 'label' => 'Build'],
+        'stage_phases' => [
+            [
+                'key' => 'design',
+                'label' => 'Design',
+                'gate' => '0',
+                'stages' => [
+                    ['key' => 'design', 'label' => 'Design'],
+                ],
+            ],
+            [
+                'key' => 'build',
+                'label' => 'Build',
+                'gate' => '1',
+                'stages' => [
+                    ['key' => 'build', 'label' => 'Build', 'requires' => ['remarks', 'file']],
+                ],
+            ],
         ],
     ])->assertRedirect(route('settings.index'))
         ->assertSessionHas('success');
@@ -119,6 +134,8 @@ test('administrator can update system settings', function (): void {
     expect(Setting::get('notifications.email_alerts'))->toBeTrue();
     expect(Setting::get('uploads.max_files'))->toBe(5);
     expect(SiteStage::configuredStages())->toHaveKeys(['design', 'build']);
+    expect(SiteStage::configuredPhases())->toHaveCount(2);
+    expect(SiteStage::requirementsForStage('build'))->toBe(['remarks', 'file']);
 });
 
 test('administrator can reset theme settings to defaults', function (): void {
@@ -190,7 +207,12 @@ test('profile information and password endpoints validate and succeed', function
 });
 
 test('user edit and delete enforce protected and self-account safeguards', function (): void {
-    $this->put(route('users.update', 3), [
+    $admin = User::where('email', 'admin@mail.com')->firstOrFail();
+    $hod = User::where('email', 'farhan.ali@odconstruction.local')->firstOrFail();
+    $tariq = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $bilal = User::where('email', 'bilal.q@odconstruction.local')->firstOrFail();
+
+    $this->put(route('users.update', $tariq->id), [
         'name' => 'Tariq Mahmood',
         'email' => 'tariq.m@odconstruction.local',
         'role' => 'Site Manager',
@@ -199,39 +221,36 @@ test('user edit and delete enforce protected and self-account safeguards', funct
         ->assertSessionHas('success');
 
     // Protected account role cannot be downgraded
-    $this->put(route('users.update', 2), [
+    $this->put(route('users.update', $hod->id), [
         'name' => 'Engr. Farhan Ali',
         'email' => 'farhan.ali@odconstruction.local',
         'role' => 'Site Manager',
         'status' => 'active',
     ])->assertSessionHas('error');
 
-    // Cannot delete own active account (admin id: 1)
-    $this->delete(route('users.destroy', 1))
+    // Cannot delete own active account (admin)
+    $this->delete(route('users.destroy', $admin->id))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('error');
 
-    // Cannot delete protected system account (id: 2)
-    $this->delete(route('users.destroy', 2))
+    // Cannot delete protected system account (hod)
+    $this->delete(route('users.destroy', $hod->id))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('error');
 
-    // Can delete standard user (id: 3)
-    $this->delete(route('users.destroy', 3))
+    // Can delete standard user
+    $this->delete(route('users.destroy', $bilal->id))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('success');
 });
 
-test('project creation validates and stores project with sites', function (): void {
-    $this->post(route('projects.store'), [
-        'name' => 'Test Civic Tower',
-        'client' => 'Test Authority',
-        'city' => 'Lahore',
-        'start_date' => '2026-01-01',
-        'department' => 'government',
-        'status' => 'planned',
-        'budget' => 1000000,
-    ])->assertSessionHasErrors('sites');
+test('project creation accepts empty fields and stores project with sites', function (): void {
+    // Every field is optional — a bare submission still creates a project.
+    $this->post(route('projects.store'), [])
+        ->assertRedirect(route('projects.index'))
+        ->assertSessionHas('success');
+
+    expect(Project::latest('id')->firstOrFail()->name)->toBeNull();
 
     $this->post(route('projects.store'), [
         'name' => 'Test Civic Tower',
@@ -283,7 +302,7 @@ test('site request review approves with remarks', function (): void {
 
     $request = SiteRequest::where('title', 'Harness audit required')->firstOrFail();
 
-    $this->actingAs(User::where('email', 'farhan.ali@odconstruction.local')->firstOrFail());
+    $this->actingAs(User::where('email', 'asma.noor@odconstruction.local')->firstOrFail());
 
     $this->post(route('requests.review', $request->id), [
         'decision' => 'approved',
@@ -611,27 +630,31 @@ test('phase timeline create update and delete', function (): void {
     $this->assertDatabaseMissing('phase_timelines', ['id' => $phase->id]);
 });
 
-test('construction stage update auto-syncs phase timeline', function (): void {
-    // Remove any seeded Construction phase rows for site 1 to isolate the auto-create.
-    PhaseTimeline::where('site_id', 1)->where('phase_name', 'Construction')->delete();
+test('construction phase stage update auto-syncs phase timeline', function (): void {
+    // Remove any seeded Construction Execution phase rows for site 1 to isolate the auto-create.
+    PhaseTimeline::where('site_id', 1)->where('phase_name', 'Construction Execution')->delete();
 
     $this->post(route('stages.update'), [
         'site_id' => 1,
-        'stage' => 'construction',
+        'stage' => 'finishing',
         'status' => 'in_progress',
         'progress' => 40,
     ])->assertRedirect();
 
-    $phase = PhaseTimeline::where('site_id', 1)->where('phase_name', 'Construction')->first();
+    $phase = PhaseTimeline::where('site_id', 1)->where('phase_name', 'Construction Execution')->first();
 
     expect($phase)->not->toBeNull()
-        ->and($phase->progress)->toBe(40)
         ->and($phase->actual_start_date)->not->toBeNull()
         ->and($phase->approved_start_date)->toBeNull();
 
+    // Complete the remaining construction-phase stages so the phase closes.
+    SiteStage::where('site_id', 1)
+        ->whereIn('stage', ['mep_services', 'civil_flooring'])
+        ->update(['status' => 'completed', 'progress' => 100, 'completed_at' => now()->toDateString()]);
+
     $this->post(route('stages.update'), [
         'site_id' => 1,
-        'stage' => 'construction',
+        'stage' => 'finishing',
         'status' => 'completed',
         'progress' => 100,
     ])->assertRedirect();

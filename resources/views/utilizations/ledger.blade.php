@@ -4,7 +4,7 @@
 
 @section('content')
 <x-page-header
-    pretitle="ERP Linked Controls"
+    pretitle="Money & Requests"
     title="Utilization Ledger"
     subtitle="Audit resource and fund consumption against approved demands with item-level breakdowns."
     :count="count($utilizations)"

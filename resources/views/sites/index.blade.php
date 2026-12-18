@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Site Operations"
     title="Construction Sites"
-    subtitle="Monitor individual operational sites associated with Central ERP construction projects."
+    subtitle="Monitor individual operational sites across company construction projects."
     :count="count($sites)"
     :breadcrumbs="[['label' => 'Sites']]"
 >
@@ -31,7 +31,7 @@
 </x-page-header>
 
 <x-card :noPadding="true">
-    <x-table-toolbar tableSelector="#sitesTable" searchPlaceholder="Search site code, name, city, ERP project..." :summary="count($sites) . ' sites'">
+    <x-table-toolbar tableSelector="#sitesTable" searchPlaceholder="Search site code, name, city, project..." :summary="count($sites) . ' sites'">
         <x-slot:filters>
             <select class="form-select form-select-sm w-auto" data-filter-select="project" data-od-select2 aria-label="Filter by project">
                 <option value="">All Projects</option>
@@ -59,7 +59,7 @@
             <thead>
                 <tr>
                     <th><button type="button" class="od-sort-btn" data-sort-col="0">Site &amp; Code <i class="bi bi-arrow-down-up small"></i></button></th>
-                    <th><button type="button" class="od-sort-btn" data-sort-col="1">ERP Project <i class="bi bi-arrow-down-up small"></i></button></th>
+                    <th><button type="button" class="od-sort-btn" data-sort-col="1">Project <i class="bi bi-arrow-down-up small"></i></button></th>
                     <th>Site Manager</th>
                     <th>Current Stage</th>
                     <th><button type="button" class="od-sort-btn" data-sort-col="4">Progress <i class="bi bi-arrow-down-up small"></i></button></th>
@@ -91,7 +91,7 @@
                         </td>
                         <td data-card="field">
                             <a href="{{ route('projects.show', $site['project_id']) }}" class="fw-medium text-decoration-none">{{ $site['project_name'] }}</a>
-                            <div class="text-muted small font-mono-code">ERP #{{ $site['erp_project_code'] }}</div>
+                            <div class="text-muted small font-mono-code">#{{ $site['erp_project_code'] }}</div>
                         </td>
                         <td data-card="field">
                             {{ $site['manager_name'] }}
@@ -123,7 +123,7 @@
                 @empty
                     <tr>
                         <td colspan="7">
-                            <x-empty-state icon="bi-buildings" title="No construction sites found" description="Sites associated with Central ERP projects will appear here." />
+                            <x-empty-state icon="bi-buildings" title="No construction sites found" description="Sites associated with company projects will appear here." />
                         </td>
                     </tr>
                 @endforelse

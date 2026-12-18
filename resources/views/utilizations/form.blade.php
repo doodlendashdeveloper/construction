@@ -15,7 +15,7 @@
 @endphp
 
 <x-page-header
-    pretitle="ERP Linked Controls"
+    pretitle="Money & Requests"
     :title="$isEdit ? 'Edit Utilization ' . $utilization['code'] : 'New Resource Utilization'"
     :subtitle="$isEdit ? 'Update utilization details and line items.' : 'Record site-level consumption against an approved demand.'"
     :breadcrumbs="$breadcrumbs"
@@ -46,6 +46,7 @@
                             @endif
                         </select>
                         <div class="form-text">Site and project are derived automatically from the demand.</div>
+                        <div id="utilBalanceHint" class="form-text fw-semibold text-primary d-none"></div>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="util_date" class="form-label required">Utilization Date</label>
@@ -182,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const select = document.getElementById('util_demand');
     const card = document.getElementById('demandPreviewCard');
     const body = document.getElementById('demandPreviewBody');
+    const balanceHint = document.getElementById('utilBalanceHint');
     if (!select || !card || !body) {
         return;
     }
@@ -194,12 +196,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const render = (demand) => {
         if (!demand) {
             card.classList.add('d-none');
+            if (balanceHint) {
+                balanceHint.classList.add('d-none');
+            }
             return;
         }
 
         const balance = demand.approved_amount === null
             ? null
             : Math.max(0, demand.approved_amount - demand.utilized);
+
+        if (balanceHint) {
+            balanceHint.textContent = balance === null
+                ? 'Remaining balance: not set on this demand'
+                : 'Remaining balance: ' + fmt(balance);
+            balanceHint.classList.remove('d-none');
+        }
 
         const rows = (demand.items || []).map((item) => `
             <div class="d-flex justify-content-between small border-bottom py-1">

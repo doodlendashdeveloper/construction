@@ -26,7 +26,7 @@
 
     <div class="row g-3">
         <div class="col-12 col-lg-8">
-            <x-card title="User Details" subtitle="Synchronized with Central ERP user directory." class="mb-3">
+            <x-card title="User Details" subtitle="Managed by the system administrator." class="mb-3">
                 <div class="od-form-section">
                     <h3>Identity &amp; Work Profile</h3>
                     <span class="font-mono-code small text-muted">{{ $user['erp_user_id'] }}</span>

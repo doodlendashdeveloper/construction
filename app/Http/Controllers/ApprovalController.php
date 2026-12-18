@@ -11,11 +11,12 @@ use Illuminate\Http\Request;
 class ApprovalController extends Controller
 {
     /**
-     * Render the HOD operational approval queue.
+     * Render the operational approval queue. Project Managers and Admins
+     * approve; other management roles get a read-only view.
      */
     public function index(Request $request): View
     {
-        abort_unless($request->user()->canApproveOperationally(), 403);
+        abort_unless($request->user()->canApproveOperationally() || $request->user()->isManagement(), 403);
 
         return view('approvals.index', [
             'requests' => SiteRequest::with('site.project', 'requester')->where('status', 'pending')->latest('submitted_at')->get(),

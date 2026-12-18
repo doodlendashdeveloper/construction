@@ -101,6 +101,22 @@
                 </div>
             </x-card>
 
+            <x-card title="Assigned Team Members" subtitle="{{ auth()->user()->canAssignTeam() ? 'Architects and Site Managers' : 'Site Managers' }} granted access to this site." class="mb-3">
+                @php $selectedAssignees = array_map('intval', (array) old('assignee_ids', $assigneeIds)); @endphp
+                <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
+                    @forelse($assignableUsers as $user)
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="assignee_ids[]" value="{{ $user->id }}" id="assignee_{{ $user->id }}" @checked(in_array($user->id, $selectedAssignees, true))>
+                            <label class="form-check-label small" for="assignee_{{ $user->id }}">
+                                {{ $user->name }} <span class="text-muted">({{ $user->role }})</span>
+                            </label>
+                        </div>
+                    @empty
+                        <p class="text-muted small mb-0">No assignable users found.</p>
+                    @endforelse
+                </div>
+            </x-card>
+
             <x-card title="Submission">
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary" data-loading-text="Saving Changes...">

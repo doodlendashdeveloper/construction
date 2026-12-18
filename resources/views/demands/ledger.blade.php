@@ -4,7 +4,7 @@
 
 @section('content')
 <x-page-header
-    pretitle="ERP Linked Controls"
+    pretitle="Money & Requests"
     title="Demand Ledger"
     subtitle="Audit demand authorization against utilization records to track consumption and remaining balances."
     :count="count($demands)"
@@ -152,7 +152,7 @@
                 @empty
                     <tr>
                         <td colspan="10">
-                            <x-empty-state icon="bi-receipt-cutoff" title="No demands available" description="Demands synchronized from the Central ERP will display here." />
+                            <x-empty-state icon="bi-receipt-cutoff" title="No demands available" description="Demands will appear here once they are created." />
                         </td>
                     </tr>
                 @endforelse

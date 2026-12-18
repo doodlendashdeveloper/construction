@@ -35,7 +35,7 @@
             </div>
 
             <dl class="row small mb-0 gy-2">
-                <dt class="col-5 text-muted">Central ERP ID</dt>
+                <dt class="col-5 text-muted">Employee ID</dt>
                 <dd class="col-7 font-mono-code mb-0">{{ $profile['erp_user_id'] }}</dd>
 
                 <dt class="col-5 text-muted">Email</dt>
@@ -52,7 +52,7 @@
             </dl>
         </x-card>
 
-        <x-card title="Assigned Scope" subtitle="Managed by Central ERP &amp; Admin">
+        <x-card title="Assigned Scope" subtitle="Managed by your administrator">
             <div class="d-flex flex-wrap gap-1">
                 @foreach($profile['sites'] as $siteLabel)
                     <span class="od-badge od-badge-neutral">{{ $siteLabel }}</span>
@@ -114,7 +114,7 @@
                     <div class="col-12 col-md-6">
                         <label for="profile_email" class="form-label">Email Address</label>
                         <input id="profile_email" type="email" class="form-control" value="{{ $profile['email'] }}" disabled>
-                        <div class="form-text">Email is synchronized from Central ERP.</div>
+                        <div class="form-text">Email is managed by your administrator.</div>
                     </div>
 
                     <div class="col-12 col-md-6">

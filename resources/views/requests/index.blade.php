@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Planning & Workflow"
     title="Site Requests"
-    subtitle="Field submissions for material, equipment, technical clarification, and safety approvals routed to HODs."
+    subtitle="Field submissions for material, equipment, technical clarification, and safety approvals routed to Project Managers."
     :count="count($requests)"
     :breadcrumbs="[['label' => 'Site Requests']]"
 >
@@ -51,7 +51,7 @@
                     <th>Category</th>
                     <th>Site</th>
                     <th>Requested By</th>
-                    <th>HOD Reviewer</th>
+                    <th>PM Reviewer</th>
                     <th>Status</th>
                     <th class="text-end">Action</th>
                 </tr>
@@ -71,7 +71,7 @@
                         <td><span class="od-badge od-badge-neutral">{{ $req['category'] }}</span></td>
                         <td>{{ $req['site_name'] }}</td>
                         <td>{{ $req['requested_by'] }}</td>
-                        <td>{{ $req['hod_name'] ?? 'Awaiting Assignment' }}</td>
+                        <td>{{ $req['reviewer_name'] ?? 'Awaiting Assignment' }}</td>
                         <td><x-status-badge :status="$req['status']" /></td>
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
@@ -96,7 +96,7 @@
                 @empty
                     <tr>
                         <td colspan="7">
-                            <x-empty-state icon="bi-inbox" title="No site requests submitted" description="Submit a request to route it for HOD approval." />
+                            <x-empty-state icon="bi-inbox" title="No site requests submitted" description="Submit a request to route it for PM approval." />
                         </td>
                     </tr>
                 @endforelse

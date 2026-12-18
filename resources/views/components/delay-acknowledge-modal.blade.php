@@ -20,9 +20,14 @@
                         <div class="text-muted small" data-delay-stage></div>
                         <div class="text-danger small mt-1" data-delay-days></div>
                     </div>
-                    <div class="mb-0">
+                    <div class="mb-3">
                         <label class="form-label required">Reason for Delay</label>
-                        <textarea name="delay_reason" class="form-control" rows="3" placeholder="Explain the reason for this delay..." required maxlength="2000"></textarea>
+                        <div class="d-flex flex-wrap gap-1 mb-2" data-delay-chips>
+                            @foreach(['Weather', 'Material delay', 'Client approval', 'Labor shortage', 'Equipment issue', 'Design changes'] as $reason)
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-delay-chip>{{ $reason }}</button>
+                            @endforeach
+                        </div>
+                        <textarea name="delay_reason" class="form-control" rows="3" placeholder="Tap a reason above or explain the delay..." required maxlength="2000"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light">
@@ -45,6 +50,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const siteEl = modalEl.querySelector('[data-delay-site]');
     const stageEl = modalEl.querySelector('[data-delay-stage]');
     const daysEl = modalEl.querySelector('[data-delay-days]');
+    const reasonInput = modalEl.querySelector('textarea[name="delay_reason"]');
+
+    modalEl.querySelectorAll('[data-delay-chip]').forEach((chip) => {
+        chip.addEventListener('click', function() {
+            const reason = this.textContent.trim();
+            const current = reasonInput.value.trim();
+            reasonInput.value = current === '' ? reason : current + (current.endsWith('.') ? ' ' : '. ') + reason;
+            reasonInput.focus();
+        });
+    });
 
     modalEl.addEventListener('show.bs.modal', function(event) {
         const trigger = event.relatedTarget;

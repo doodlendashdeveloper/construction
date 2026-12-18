@@ -150,7 +150,7 @@
         request()->routeIs('reports.*') => 'reports',
         request()->routeIs('approvals.*') => 'approvals',
         request()->routeIs('documents.*') => 'documents',
-        request()->routeIs('users.*', 'profile.*', 'settings.*') => 'access',
+        request()->routeIs('users.*', 'profile.*', 'settings.*', 'roles.*', 'permissions.*') => 'access',
         default => 'app',
     };
 
@@ -190,6 +190,10 @@
 
         @php
             $navUser = auth()->user();
+            $navCan = fn (string $module): bool => $navUser->canAccessModule($module);
+            $siteOpsVisible = $navCan('projects.') || $navCan('sites.') || $navCan('daily-logs.') || $navCan('media.') || $navCan('documents.');
+            $planningVisible = $navCan('stages.') || $navCan('timelines.') || $navCan('requests.');
+            $analyticsVisible = $navCan('reports.') || $navCan('reports.progress') || $navCan('users.') || $navCan('settings.') || $navCan('roles.') || $navCan('permissions.');
         @endphp
         <nav class="od-sidebar-nav">
             <div class="od-nav-section">Overview</div>
@@ -198,38 +202,79 @@
                 <span>{{ $navUser->isSiteManager() ? 'My Dashboard' : 'Dashboard' }}</span>
             </a>
 
-            @if(! $navUser->isSiteManager())
+            @if($siteOpsVisible)
                 <div class="od-nav-section">Site Operations</div>
-                <a href="{{ route('projects.index') }}" class="od-nav-link {{ request()->routeIs('projects.*') ? 'active' : '' }}" data-tone="indigo" title="Construction Projects">
-                    <span class="od-nav-icon"><i class="bi bi-folder2-open"></i></span>
-                    <span>Construction Projects</span>
-                </a>
-                <a href="{{ route('sites.index') }}" class="od-nav-link {{ request()->routeIs('sites.*') ? 'active' : '' }}" data-tone="teal" title="Construction Sites">
-                    <span class="od-nav-icon"><i class="bi bi-buildings"></i></span>
-                    <span>Construction Sites</span>
-                </a>
-                <a href="{{ route('daily-logs.index') }}" class="od-nav-link {{ request()->routeIs('daily-logs.*') ? 'active' : '' }}" data-tone="cyan" title="Daily Progress Logs">
-                    <span class="od-nav-icon"><i class="bi bi-journal-check"></i></span>
-                    <span>Daily Progress Logs</span>
-                </a>
-                <a href="{{ route('media.index') }}" class="od-nav-link {{ request()->routeIs('media.*') ? 'active' : '' }}" data-tone="purple" title="Media Gallery">
-                    <span class="od-nav-icon"><i class="bi bi-images"></i></span>
-                    <span>Media Gallery</span>
-                </a>
-                <a href="{{ route('documents.index') }}" class="od-nav-link {{ request()->routeIs('documents.*') ? 'active' : '' }}" data-tone="coral" title="Site Documents">
-                    <span class="od-nav-icon"><i class="bi bi-file-earmark-text"></i></span>
-                    <span>Site Documents</span>
-                </a>
+                @if($navCan('projects.'))
+                    <a href="{{ route('projects.index') }}" class="od-nav-link {{ request()->routeIs('projects.*') ? 'active' : '' }}" data-tone="indigo" title="Construction Projects">
+                        <span class="od-nav-icon"><i class="bi bi-folder2-open"></i></span>
+                        <span>Construction Projects</span>
+                    </a>
+                @endif
+                @if($navCan('sites.'))
+                    <a href="{{ route('sites.index') }}" class="od-nav-link {{ request()->routeIs('sites.*') ? 'active' : '' }}" data-tone="teal" title="Construction Sites">
+                        <span class="od-nav-icon"><i class="bi bi-buildings"></i></span>
+                        <span>Construction Sites</span>
+                    </a>
+                @endif
+                @if($navCan('daily-logs.'))
+                    <a href="{{ route('daily-logs.index') }}" class="od-nav-link {{ request()->routeIs('daily-logs.*') ? 'active' : '' }}" data-tone="cyan" title="Daily Progress Logs">
+                        <span class="od-nav-icon"><i class="bi bi-journal-check"></i></span>
+                        <span>Daily Progress Logs</span>
+                    </a>
+                @endif
+                @if($navCan('media.'))
+                    <a href="{{ route('media.index') }}" class="od-nav-link {{ request()->routeIs('media.*') ? 'active' : '' }}" data-tone="purple" title="Media Gallery">
+                        <span class="od-nav-icon"><i class="bi bi-images"></i></span>
+                        <span>Media Gallery</span>
+                    </a>
+                @endif
+                @if($navCan('documents.'))
+                    <a href="{{ route('documents.index') }}" class="od-nav-link {{ request()->routeIs('documents.*') ? 'active' : '' }}" data-tone="coral" title="Site Documents">
+                        <span class="od-nav-icon"><i class="bi bi-file-earmark-text"></i></span>
+                        <span>Site Documents</span>
+                    </a>
+                @endif
+            @endif
 
+            @if($planningVisible && ! $navUser->isSiteManager())
                 <div class="od-nav-section">Planning &amp; Workflow</div>
-                <a href="{{ route('stages.index') }}" class="od-nav-link {{ request()->routeIs('stages.*') ? 'active' : '' }}" data-tone="violet" title="Construction Stages">
-                    <span class="od-nav-icon"><i class="bi bi-diagram-3"></i></span>
-                    <span>Construction Stages</span>
+                @if($navCan('stages.'))
+                    <a href="{{ route('stages.index') }}" class="od-nav-link {{ request()->routeIs('stages.*') ? 'active' : '' }}" data-tone="violet" title="Construction Stages">
+                        <span class="od-nav-icon"><i class="bi bi-diagram-3"></i></span>
+                        <span>Construction Stages</span>
+                    </a>
+                @endif
+                @if($navCan('timelines.'))
+                    <a href="{{ route('timelines.index') }}" class="od-nav-link {{ request()->routeIs('timelines.*') ? 'active' : '' }}" data-tone="blue" title="Phase Timelines">
+                        <span class="od-nav-icon"><i class="bi bi-calendar3-range"></i></span>
+                        <span>Phase Timelines</span>
+                    </a>
+                @endif
+                @if($navCan('requests.') && ! $navUser->isSiteManager())
+                    <a href="{{ route('requests.index') }}" class="od-nav-link {{ request()->routeIs('requests.*') ? 'active' : '' }}" data-tone="amber" title="Site Requests">
+                        <span class="od-nav-icon"><i class="bi bi-inbox-fill"></i></span>
+                        <span>Site Requests</span>
+                        @if(($pendingRequestsBadge ?? 0) > 0)
+                            <span class="od-nav-badge">{{ $pendingRequestsBadge }}</span>
+                        @endif
+                    </a>
+                @endif
+            @endif
+
+            <div class="od-nav-section">{{ $navUser->isSiteManager() ? 'My Work' : 'Money & Requests' }}</div>
+            @if($navCan('demands.'))
+                <a href="{{ route('demands.index') }}" class="od-nav-link {{ request()->routeIs('demands.*') ? 'active' : '' }}" data-tone="green" title="Demands">
+                    <span class="od-nav-icon"><i class="bi bi-receipt-cutoff"></i></span>
+                    <span>Demands</span>
                 </a>
-                <a href="{{ route('timelines.index') }}" class="od-nav-link {{ request()->routeIs('timelines.*') ? 'active' : '' }}" data-tone="blue" title="Phase Timelines">
-                    <span class="od-nav-icon"><i class="bi bi-calendar3-range"></i></span>
-                    <span>Phase Timelines</span>
+            @endif
+            @if($navCan('utilizations.'))
+                <a href="{{ route('utilizations.index') }}" class="od-nav-link {{ request()->routeIs('utilizations.*') ? 'active' : '' }}" data-tone="teal" title="Utilizations">
+                    <span class="od-nav-icon"><i class="bi bi-clipboard2-data"></i></span>
+                    <span>Utilizations</span>
                 </a>
+            @endif
+            @if($navCan('requests.') && $navUser->isSiteManager())
                 <a href="{{ route('requests.index') }}" class="od-nav-link {{ request()->routeIs('requests.*') ? 'active' : '' }}" data-tone="amber" title="Site Requests">
                     <span class="od-nav-icon"><i class="bi bi-inbox-fill"></i></span>
                     <span>Site Requests</span>
@@ -239,29 +284,10 @@
                 </a>
             @endif
 
-            <div class="od-nav-section">{{ $navUser->isSiteManager() ? 'My Work' : 'ERP Linked Controls' }}</div>
-            <a href="{{ route('demands.index') }}" class="od-nav-link {{ request()->routeIs('demands.*') ? 'active' : '' }}" data-tone="green" title="Demands">
-                <span class="od-nav-icon"><i class="bi bi-receipt-cutoff"></i></span>
-                <span>Demands</span>
-            </a>
-            <a href="{{ route('utilizations.index') }}" class="od-nav-link {{ request()->routeIs('utilizations.*') ? 'active' : '' }}" data-tone="teal" title="Utilizations">
-                <span class="od-nav-icon"><i class="bi bi-clipboard2-data"></i></span>
-                <span>Utilizations</span>
-            </a>
-            @if($navUser->isSiteManager())
-                <a href="{{ route('requests.index') }}" class="od-nav-link {{ request()->routeIs('requests.*') ? 'active' : '' }}" data-tone="amber" title="Site Requests">
-                    <span class="od-nav-icon"><i class="bi bi-inbox-fill"></i></span>
-                    <span>Site Requests</span>
-                    @if(($pendingRequestsBadge ?? 0) > 0)
-                        <span class="od-nav-badge">{{ $pendingRequestsBadge }}</span>
-                    @endif
-                </a>
-            @endif
-
-            @if($navUser->canApproveOperationally() || $navUser->isManagement())
+            @if($navCan('approvals.'))
                 <div class="od-nav-section">Approvals</div>
                 @if($navUser->canApproveOperationally())
-                    <a href="{{ route('approvals.index') }}" class="od-nav-link {{ request()->routeIs('approvals.index') ? 'active' : '' }}" data-tone="amber" title="HOD Approval Queue">
+                    <a href="{{ route('approvals.index') }}" class="od-nav-link {{ request()->routeIs('approvals.index') ? 'active' : '' }}" data-tone="amber" title="Approval Queue">
                         <span class="od-nav-icon"><i class="bi bi-check2-square"></i></span>
                         <span>Approval Queue</span>
                         @if(($pendingApprovalsBadge ?? 0) > 0)
@@ -275,31 +301,49 @@
                 </a>
             @endif
 
-            @if(! $navUser->isSiteManager())
+            @if($analyticsVisible && ! $navUser->isSiteManager())
                 <div class="od-nav-section">Analytics &amp; Access</div>
-                <a href="{{ route('reports.index') }}" class="od-nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}" data-tone="cyan" title="Operational Reports">
-                    <span class="od-nav-icon"><i class="bi bi-bar-chart-line"></i></span>
-                    <span>Operational Reports</span>
-                </a>
-                <a href="{{ route('reports.progress') }}" class="od-nav-link {{ request()->routeIs('reports.progress') ? 'active' : '' }}" data-tone="green" title="Stage Progress Report">
-                    <span class="od-nav-icon"><i class="bi bi-graph-up-arrow"></i></span>
-                    <span>Progress Report</span>
-                </a>
-                @if($navUser->isAdministrator())
+                @if($navCan('reports.'))
+                    <a href="{{ route('reports.index') }}" class="od-nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}" data-tone="cyan" title="Operational Reports">
+                        <span class="od-nav-icon"><i class="bi bi-bar-chart-line"></i></span>
+                        <span>Operational Reports</span>
+                    </a>
+                @endif
+                @if($navCan('reports.progress'))
+                    <a href="{{ route('reports.progress') }}" class="od-nav-link {{ request()->routeIs('reports.progress') ? 'active' : '' }}" data-tone="green" title="Stage Progress Report">
+                        <span class="od-nav-icon"><i class="bi bi-graph-up-arrow"></i></span>
+                        <span>Progress Report</span>
+                    </a>
+                @endif
+                @if($navCan('users.'))
                     <a href="{{ route('users.index') }}" class="od-nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" data-tone="indigo" title="Users & Site Access">
                         <span class="od-nav-icon"><i class="bi bi-people"></i></span>
                         <span>Users &amp; Site Access</span>
                     </a>
+                @endif
+                @if($navCan('settings.'))
                     <a href="{{ route('settings.index') }}" class="od-nav-link {{ request()->routeIs('settings.*') ? 'active' : '' }}" data-tone="purple" title="System Settings">
                         <span class="od-nav-icon"><i class="bi bi-sliders"></i></span>
                         <span>System Settings</span>
+                    </a>
+                @endif
+                @if($navCan('roles.'))
+                    <a href="{{ route('roles.index') }}" class="od-nav-link {{ request()->routeIs('roles.*') ? 'active' : '' }}" data-tone="green" title="Roles & Permissions">
+                        <span class="od-nav-icon"><i class="bi bi-person-badge"></i></span>
+                        <span>Roles &amp; Permissions</span>
+                    </a>
+                @endif
+                @if($navCan('permissions.'))
+                    <a href="{{ route('permissions.index') }}" class="od-nav-link {{ request()->routeIs('permissions.*') ? 'active' : '' }}" data-tone="teal" title="Permission Catalogue">
+                        <span class="od-nav-icon"><i class="bi bi-key"></i></span>
+                        <span>Permission Catalogue</span>
                     </a>
                 @endif
             @endif
         </nav>
 
         <div class="od-sidebar-footer d-flex align-items-center justify-content-between">
-            <span class="od-sidebar-footer-text">Central ERP: <strong class="text-warning">Deferred</strong></span>
+            <span class="od-sidebar-footer-text">{{ $odCfg['general.tagline'] ?? 'Operations Suite' }}</span>
             <span class="font-mono-code">v1.0</span>
         </div>
     </aside>
@@ -319,18 +363,20 @@
                     <i class="bi bi-layout-sidebar-inset"></i>
                 </button>
                 @if(! $navUser->isSiteManager())
-                    <form class="od-topbar-search d-none d-sm-block ms-1" role="search" action="{{ route('sites.index') }}" method="get">
+                    <form class="od-topbar-search d-none d-sm-block ms-1" role="search" action="{{ route('search') }}" method="get">
                         <i class="bi bi-search"></i>
-                        <input type="search" name="q" class="form-control" placeholder="Search sites, logs, requests, demands..." aria-label="Global search">
+                        <input type="search" name="q" class="form-control" placeholder="Search sites, demands, requests..." aria-label="Global search">
                     </form>
                 @endif
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                <a href="{{ route('daily-logs.create') }}" class="btn btn-primary btn-sm d-none d-md-inline-flex">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>Log Daily Progress</span>
-                </a>
+                @if($navUser->canSubmitDailyLogs())
+                    <a href="{{ route('daily-logs.create') }}" class="btn btn-primary btn-sm d-none d-md-inline-flex">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Log Daily Progress</span>
+                    </a>
+                @endif
 
                 {{-- Light / Dark Theme Toggle --}}
                 <button type="button" id="odThemeToggle" class="od-icon-btn" aria-label="Toggle color theme" title="Toggle light/dark mode">
@@ -363,6 +409,9 @@
                                         <div class="fw-semibold small text-truncate">{{ $notification['title'] }}</div>
                                         <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ $notification['text'] }}</div>
                                     </div>
+                                    @if(! empty($notification['action']))
+                                        <span class="ms-auto text-nowrap small fw-semibold text-primary" style="font-size: 0.72rem;">{{ $notification['action'] }} <i class="bi bi-chevron-right"></i></span>
+                                    @endif
                                 </div>
                             </a>
                         @empty
@@ -467,6 +516,10 @@
                 </span>
                 <span class="od-bottom-nav-label">Requests</span>
             </a>
+            <a href="{{ route('daily-logs.index') }}" class="od-bottom-nav-item {{ request()->routeIs('daily-logs.*') ? 'active' : '' }}" @if(request()->routeIs('daily-logs.*')) aria-current="page" @endif>
+                <span class="od-bottom-nav-icon"><i class="bi bi-journal-check"></i></span>
+                <span class="od-bottom-nav-label">Logs</span>
+            </a>
         @else
             <a href="{{ route('sites.index') }}" class="od-bottom-nav-item {{ request()->routeIs('sites.*') ? 'active' : '' }}" @if(request()->routeIs('sites.*')) aria-current="page" @endif>
                 <span class="od-bottom-nav-icon"><i class="bi bi-buildings"></i></span>
@@ -491,6 +544,20 @@
             <span class="od-bottom-nav-label">More</span>
         </button>
     </nav>
+
+    {{-- Mobile quick-create FAB (Site Manager) --}}
+    @if($navUser->isSiteManager())
+        <div class="dropdown od-fab d-lg-none">
+            <button type="button" class="od-fab-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Quick create">
+                <i class="bi bi-plus-lg"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end od-fab-menu">
+                <li><a class="dropdown-item" href="{{ route('demands.create') }}"><i class="bi bi-receipt-cutoff me-2"></i>New Demand</a></li>
+                <li><a class="dropdown-item" href="{{ route('utilizations.create') }}"><i class="bi bi-clipboard2-data me-2"></i>New Utilization</a></li>
+                <li><a class="dropdown-item" href="{{ route('requests.create') }}"><i class="bi bi-inbox me-2"></i>New Request</a></li>
+            </ul>
+        </div>
+    @endif
 </div>
 
 {{-- Toast Container --}}

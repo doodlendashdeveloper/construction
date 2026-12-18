@@ -5,7 +5,7 @@
 @section('content')
 <x-page-header
     :title="$site['name']"
-    :subtitle="$site['code'] . ' · Linked ERP Project: ' . $site['project_name'] . ' (' . $site['erp_project_code'] . ')'"
+    :subtitle="$site['code'] . ' · Linked Project: ' . $site['project_name'] . ' (' . $site['erp_project_code'] . ')'"
     :breadcrumbs="[
         ['label' => 'Sites', 'url' => route('sites.index')],
         ['label' => $site['code']]
@@ -47,12 +47,14 @@
     </div>
 </div>
 
-{{-- 4-Stage Pipeline --}}
-<x-card title="Construction Stage Progression" subtitle="2D Design, 3D Design, Bill of Quantities (BOQ), Construction" class="mb-4">
+{{-- Lifecycle Pipeline --}}
+<x-card title="Construction Stage Progression" subtitle="Design, BOQ, Construction, Signage &amp; Branding, Handover" class="mb-4">
     <x-slot:actions>
-        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#siteProgressModal">
-            <i class="bi bi-pencil-square"></i> Update Progress
-        </button>
+        @if(collect($siteStages)->contains('can_update'))
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#siteProgressModal">
+                <i class="bi bi-pencil-square"></i> Update Progress
+            </button>
+        @endif
         <a href="{{ route('stages.index') }}" class="btn btn-sm btn-light border">All Stages</a>
     </x-slot:actions>
     <x-stage-stepper
@@ -73,7 +75,7 @@
                 <dt class="col-5 text-muted">Site Code</dt>
                 <dd class="col-7 font-mono-code fw-semibold mb-0">{{ $site['code'] }}</dd>
 
-                <dt class="col-5 text-muted">ERP Project</dt>
+                <dt class="col-5 text-muted">Project</dt>
                 <dd class="col-7 mb-0">
                     <a href="{{ route('projects.show', $site['project_id']) }}" class="fw-medium text-decoration-none">{{ $site['project_name'] }}</a>
                 </dd>
@@ -93,7 +95,7 @@
                 <dt class="col-5 text-muted">Assigned Crew</dt>
                 <dd class="col-7 mb-0">{{ $site['assigned_users_count'] }} authorized personnel</dd>
 
-                <dt class="col-5 text-muted">ERP Budget</dt>
+                <dt class="col-5 text-muted">Budget</dt>
                 <dd class="col-7 tabular-nums fw-semibold mb-0">{{ $site['budget_formatted'] }}</dd>
 
                 @if($site['description'])
@@ -240,7 +242,7 @@
         'id' => $site->id,
         'code' => $site->code,
         'name' => $site->name,
-        'stages' => $site->stages->mapWithKeys(static fn ($stage): array => [
+        'stages' => $site->activeStages()->mapWithKeys(static fn ($stage): array => [
             $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
         ])->all(),
     ]];

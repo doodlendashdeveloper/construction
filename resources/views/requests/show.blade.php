@@ -66,7 +66,7 @@
     </div>
 
     <div class="col-12 col-lg-4">
-        <x-card title="HOD Decision Panel" class="mb-3">
+        <x-card title="Review Decision Panel" class="mb-3">
             <dl class="row small gy-2 mb-3">
                 <dt class="col-5 text-muted">Requested By</dt>
                 <dd class="col-7 fw-semibold mb-0">{{ $requestItem['requested_by'] }}</dd>
@@ -74,11 +74,11 @@
                 <dt class="col-5 text-muted">Submitted At</dt>
                 <dd class="col-7 font-mono-code mb-0">{{ $requestItem['submitted_at'] }}</dd>
 
-                <dt class="col-5 text-muted">HOD Assigned</dt>
-                <dd class="col-7 mb-0">{{ $requestItem['hod_name'] ?? 'Pending HOD Review' }}</dd>
+                <dt class="col-5 text-muted">Reviewer</dt>
+                <dd class="col-7 mb-0">{{ $requestItem['reviewer_name'] ?? 'Pending Review' }}</dd>
 
                 @if(!empty($requestItem['review_remarks']))
-                    <dt class="col-5 text-muted">HOD Remarks</dt>
+                    <dt class="col-5 text-muted">Review Remarks</dt>
                     <dd class="col-7 text-dark mb-0">{{ $requestItem['review_remarks'] }}</dd>
                 @endif
             </dl>
@@ -89,7 +89,7 @@
                     <input type="hidden" name="decision" value="">
                     <div class="mb-3">
                         <label for="hod_remarks" class="form-label required">Approval / Rejection Remarks</label>
-                        <textarea id="hod_remarks" name="hod_remarks" rows="3" class="form-control" maxlength="2000" placeholder="Enter mandatory HOD review remarks..." required></textarea>
+                        <textarea id="hod_remarks" name="hod_remarks" rows="3" class="form-control" maxlength="2000" placeholder="Enter mandatory review remarks..." required></textarea>
                     </div>
                     <div class="d-grid gap-2">
                         <button type="submit" class="btn btn-success"
@@ -110,7 +110,7 @@
                 </div>
             @elseif($requestItem['status'] === 'pending')
                 <div class="alert alert-light border small mb-0">
-                    Awaiting HOD review.
+                    Awaiting review.
                 </div>
             @else
                 <div class="alert alert-light border small mb-0">

@@ -83,7 +83,7 @@ class DemandController extends Controller
         }
 
         if (($validated['status'] ?? 'pending') !== 'pending' && ! $request->user()->canApproveOperationally()) {
-            return back()->with('error', 'Only the HOD or an Administrator can set an operational approval status.')->withInput();
+            return back()->with('error', 'Only a Project Manager or an Administrator can set an operational approval status.')->withInput();
         }
 
         if (! $request->user()->canAccessSite((int) $validated['site_id'])) {
@@ -185,7 +185,7 @@ class DemandController extends Controller
      */
     public function edit(Request $request, int $id): View|RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         if ($request->user()->isSiteManager()) {
             return redirect()->route('demands.show', $id)->with('error', 'Site Managers cannot edit demands.');
@@ -213,7 +213,7 @@ class DemandController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         if ($request->user()->isSiteManager()) {
             return back()->with('error', 'Site Managers cannot edit demands.');
@@ -239,7 +239,7 @@ class DemandController extends Controller
         }
 
         if (($validated['status'] ?? $demand->status) !== 'pending' && ! $request->user()->canApproveOperationally()) {
-            return back()->with('error', 'Only the HOD or an Administrator can change an operational approval status.')->withInput();
+            return back()->with('error', 'Only a Project Manager or an Administrator can change an operational approval status.')->withInput();
         }
 
         if (! $request->user()->canAccessSite((int) $validated['site_id'])) {

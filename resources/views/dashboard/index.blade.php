@@ -74,6 +74,30 @@
     </div>
 @endif
 
+{{-- Next action banner — one clear thing to do --}}
+@php
+    $pendingApprovalTotal = ($stats['pending_requests'] ?? 0) + ($stats['pending_demands'] ?? 0) + ($stats['pending_utilizations'] ?? 0);
+    $smPendingTotal = ($roleFocus['my_pending_demands'] ?? 0) + ($roleFocus['my_pending_utils'] ?? 0) + ($roleFocus['my_pending_requests'] ?? 0);
+@endphp
+
+@if(($canApprove ?? false) && $pendingApprovalTotal > 0)
+    <div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-4 py-3">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-check2-square fs-5"></i>
+            <div>
+                <div class="fw-semibold">{{ $pendingApprovalTotal }} item{{ $pendingApprovalTotal === 1 ? '' : 's' }} awaiting your approval</div>
+                <div class="small text-muted">Site requests, demands, and utilizations are waiting in the approval queue.</div>
+            </div>
+        </div>
+        <a href="{{ route('approvals.index') }}" class="btn btn-warning btn-sm text-nowrap">Review approvals &rarr;</a>
+    </div>
+@elseif($dashboardRole === 'Site Manager' && $smPendingTotal > 0)
+    <div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2">
+        <i class="bi bi-hourglass-split"></i>
+        <span class="small"><strong>{{ $smPendingTotal }}</strong> of your submissions are awaiting approval — you'll see the decision once the HOD reviews them.</span>
+    </div>
+@endif
+
 {{-- Administrator: user & access overview --}}
 @if($adminStats)
     <x-card title="User & Access Overview" subtitle="Accounts, role distribution, and account status" class="mb-4">
@@ -112,37 +136,57 @@
     </x-card>
 @endif
 
-{{-- HOD: approval queue summary --}}
-@if(($roleFocus['kind'] ?? null) === 'hod')
-    <x-card title="HOD Approval Queue" subtitle="Operational records awaiting your decision" class="mb-4">
+{{-- Project Director: stage approval summary --}}
+@if(($roleFocus['kind'] ?? null) === 'director')
+    <x-card title="Stage Approvals" subtitle="Design submissions and BOQ uploads awaiting your decision" class="mb-4">
         <x-slot:actions>
-            <a href="{{ route('approvals.index') }}" class="btn btn-sm btn-primary">Open Queue</a>
+            <a href="{{ route('stages.index') }}" class="btn btn-sm btn-primary">Open Stages</a>
         </x-slot:actions>
         <div class="row g-3">
             <div class="col-12 col-md-4">
-                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-warning d-flex align-items-center gap-3 text-decoration-none">
-                    <span class="od-attention-icon"><i class="bi bi-inbox"></i></span>
+                <a href="{{ route('stages.index') }}" class="od-attention-card tone-info d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-pencil-ruler"></i></span>
                     <div>
-                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_requests'] }}</div>
-                        <div class="fw-semibold small">Site Requests</div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_design_reviews'] }}</div>
+                        <div class="fw-semibold small">Design reviews (2D/3D)</div>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-md-4">
-                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-info d-flex align-items-center gap-3 text-decoration-none">
-                    <span class="od-attention-icon"><i class="bi bi-receipt"></i></span>
+                <a href="{{ route('stages.index') }}" class="od-attention-card tone-amber d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-file-earmark-spreadsheet"></i></span>
                     <div>
-                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_demands'] }}</div>
-                        <div class="fw-semibold small">Demands</div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_boq'] }}</div>
+                        <div class="fw-semibold small">BOQ in progress</div>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-md-4">
-                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-primary d-flex align-items-center gap-3 text-decoration-none">
-                    <span class="od-attention-icon"><i class="bi bi-clipboard2-data"></i></span>
+                <div class="od-attention-card tone-primary d-flex align-items-center gap-3">
+                    <span class="od-attention-icon"><i class="bi bi-folder2-open"></i></span>
                     <div>
-                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_utilizations'] }}</div>
-                        <div class="fw-semibold small">Utilizations</div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['projects'] }}</div>
+                        <div class="fw-semibold small">Projects</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </x-card>
+@endif
+
+{{-- HOD: BOQ approval summary --}}
+@if(($roleFocus['kind'] ?? null) === 'hod')
+    <x-card title="BOQ Approvals" subtitle="Bill of Quantities submissions awaiting your decision" class="mb-4">
+        <x-slot:actions>
+            <a href="{{ route('stages.index') }}" class="btn btn-sm btn-primary">Open Stages</a>
+        </x-slot:actions>
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <a href="{{ route('stages.index') }}" class="od-attention-card tone-warning d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-file-earmark-spreadsheet"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_boq_reviews'] }}</div>
+                        <div class="fw-semibold small">BOQ under review</div>
                     </div>
                 </a>
             </div>
@@ -150,13 +194,15 @@
     </x-card>
 @endif
 
-{{-- PM: assigned projects --}}
+{{-- PM: assigned projects + approval workload --}}
 @if(($roleFocus['kind'] ?? null) === 'pm')
     <x-card title="My Projects" subtitle="Projects assigned to you or created by you" class="mb-4">
         <x-slot:actions>
-            <a href="{{ route('projects.index') }}" class="btn btn-sm btn-light border">All My Projects</a>
+            <a href="{{ route('approvals.index') }}" class="btn btn-sm btn-primary">
+                <i class="bi bi-check2-square"></i> Approval Queue
+            </a>
         </x-slot:actions>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2 mb-3">
             @forelse($roleFocus['projects'] as $project)
                 <a href="{{ route('projects.show', $project['id']) }}" class="od-badge od-badge-neutral text-decoration-none d-inline-flex align-items-center gap-2">
                     <i class="bi bi-folder2-open"></i> {{ $project['name'] }}
@@ -165,6 +211,44 @@
             @empty
                 <span class="text-muted small">No projects assigned yet — ask an Administrator to assign you under Users &amp; Site Access.</span>
             @endforelse
+        </div>
+        <div class="row g-2">
+            <div class="col-6 col-md-3">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-warning d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-inbox"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_requests'] }}</div>
+                        <div class="fw-semibold small">Requests</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-info d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-receipt"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_demands'] }}</div>
+                        <div class="fw-semibold small">Demands</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-primary d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-clipboard2-data"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_utilizations'] }}</div>
+                        <div class="fw-semibold small">Utilizations</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('daily-logs.index') }}" class="od-attention-card tone-cyan d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-journal-check"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_logs'] }}</div>
+                        <div class="fw-semibold small">Logs to verify</div>
+                    </div>
+                </a>
+            </div>
         </div>
     </x-card>
 @endif
@@ -217,6 +301,15 @@
                         <div class="fw-semibold small">My sites</div>
                     </div>
                 </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('daily-logs.index') }}" class="od-attention-card tone-cyan d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-journal-check"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_logs'] }}</div>
+                        <div class="fw-semibold small">My daily logs</div>
+                    </div>
+                </a>
             </div>
         </div>
     </x-card>
@@ -381,7 +474,7 @@
     </div>
 </div>
 
-{{-- Secondary ERP Financial & Resource Summaries --}}
+{{-- Secondary Financial & Resource Summaries --}}
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-4">
         <x-stat-card
@@ -499,7 +592,7 @@
                         @empty
                             <tr>
                                 <td colspan="5">
-                                    <x-empty-state icon="bi-buildings" title="No sites available" description="Sites linked to your ERP projects will appear here." />
+                                    <x-empty-state icon="bi-buildings" title="No sites available" description="Sites linked to your projects will appear here." />
                                 </td>
                             </tr>
                         @endforelse

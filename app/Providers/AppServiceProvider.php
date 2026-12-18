@@ -54,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
                         'tone' => 'warning',
                         'title' => 'Pending approval: '.$request->title,
                         'text' => ($request->site?->name ?? 'Site').' · '.$request->category,
+                        'action' => 'Review request',
                         'url' => route('requests.show', $request->id),
                     ]);
                 });
@@ -70,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
                     'tone' => 'danger',
                     'title' => $delayedPhases->count().' phase'.($delayedPhases->count() > 1 ? 's' : '').' delayed',
                     'text' => $worst->phase_name.' · '.$worst->site_name.' (+'.$worst->delay_days.'d)',
+                    'action' => 'View timelines',
                     'url' => route('timelines.index'),
                 ]);
             }
@@ -80,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
                     'tone' => 'info',
                     'title' => $todayLogs.' daily log'.($todayLogs > 1 ? 's' : '').' submitted today',
                     'text' => 'Field progress reported across active sites',
+                    'action' => 'View logs',
                     'url' => route('daily-logs.index'),
                 ]);
             }
@@ -91,6 +94,7 @@ class AppServiceProvider extends ServiceProvider
                     'tone' => 'danger',
                     'title' => $delayAlerts->count().' stage'.($delayAlerts->count() > 1 ? 's' : '').' delayed',
                     'text' => $delayAlerts->first()->site->name.' · '.$delayAlerts->first()->label.' (+'.$delayAlerts->first()->delay_days.'d)',
+                    'action' => 'Acknowledge delay',
                     'url' => route('stages.index'),
                 ]);
             }

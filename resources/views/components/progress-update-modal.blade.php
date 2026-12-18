@@ -24,7 +24,10 @@
     foreach (\App\Models\SiteStage::configuredPhases() as $phase) {
         $options = [];
         foreach ($phase['stages'] as $stageOption) {
-            if (! $viewer?->canUpdateStage($stageOption['key'])) {
+            $canUpdate = (bool) $viewer?->canUpdateStage($stageOption['key']);
+            $canApprove = (bool) $viewer?->canApproveStage($stageOption['key']);
+
+            if (! $canUpdate && ! $canApprove) {
                 continue;
             }
 
@@ -32,6 +35,8 @@
             $stageMeta[$stageOption['key']] = [
                 'requires' => $stageOption['requires'] ?? [],
                 'phase' => $phase['label'],
+                'can_update' => $canUpdate,
+                'can_approve' => $canApprove,
             ];
         }
 
@@ -144,9 +149,37 @@ document.addEventListener('DOMContentLoaded', () => {
     const fileInput = document.getElementById(@json($modalId.'_files'));
     const fileList = document.getElementById(@json($modalId.'_fileList'));
     const fixedSiteId = @json($fixedSiteId);
+    const UPDATE_STATUSES = ['not_started', 'in_progress', 'under_review', 'on_hold'];
+    const APPROVE_STATUSES = ['approved', 'completed'];
+    const STATUS_LABELS = {
+        not_started: 'Not Started',
+        in_progress: 'In Progress',
+        under_review: 'Under Review',
+        approved: 'Approved',
+        completed: 'Completed',
+        on_hold: 'On Hold',
+    };
     const FORWARD = ['under_review', 'approved', 'completed'];
     let deliverables = [];
     let needsFile = false;
+
+    const syncStatusOptions = () => {
+        const meta = stageMeta[stageSelect.value] || {};
+        const allowed = [
+            ...(meta.can_update ? UPDATE_STATUSES : []),
+            ...(meta.can_approve ? APPROVE_STATUSES : []),
+        ];
+        const previous = statusSelect.value;
+        statusSelect.innerHTML = '';
+        allowed.forEach((value) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = STATUS_LABELS[value] || value;
+            statusSelect.appendChild(option);
+        });
+        statusSelect.value = allowed.includes(previous) ? previous : (allowed[0] || '');
+        statusSelect.disabled = allowed.length === 0;
+    };
 
     const currentSiteId = () => {
         if (fixedSiteId !== null) {
@@ -156,10 +189,13 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const fillStageDefaults = () => {
+        syncStatusOptions();
         const site = sites.find((entry) => entry.id === currentSiteId());
         const stage = site?.stages?.[stageSelect.value];
         if (stage) {
-            statusSelect.value = stage.status;
+            if ([...statusSelect.options].some((option) => option.value === stage.status)) {
+                statusSelect.value = stage.status;
+            }
             progressInput.value = stage.progress;
         }
         updateRequirements();

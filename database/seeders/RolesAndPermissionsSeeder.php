@@ -79,7 +79,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'projects.', 'sites.', 'daily-logs.', 'requests.', 'demands.', 'utilizations.',
             'media.', 'documents.', 'stages.', 'timelines.',
             'management.access', 'sites.view-all',
-            'stage.boq.approve',
+            'stage.boq.update', 'stage.boq.approve',
         ],
 
         'Project Manager' => [

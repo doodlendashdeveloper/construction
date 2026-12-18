@@ -14,7 +14,7 @@
         <button type="button" class="btn btn-light border" id="toggleAllSites">
             <i class="bi bi-arrows-expand"></i> <span>Expand All</span>
         </button>
-        @if(auth()->user()->canUpdateAnyStage())
+        @if(auth()->user()->canActOnAnyStage())
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#stageProgressModal">
                 <i class="bi bi-pencil-square"></i> Update Stage Progress
             </button>

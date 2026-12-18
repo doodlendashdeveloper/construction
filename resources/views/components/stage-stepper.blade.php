@@ -87,7 +87,7 @@
                     </div>
                 @endif
                 <div class="d-flex gap-1 mt-2">
-                    @if($updateModalId && $siteId && ($stage['can_update'] ?? true))
+                    @if($updateModalId && $siteId && (($stage['can_update'] ?? true) || ($stage['can_approve'] ?? false)))
                         <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
                             data-bs-toggle="modal" data-bs-target="#{{ $updateModalId }}"
                             data-site-id="{{ $siteId }}" data-site-label="{{ $siteCode }} — {{ $siteName }}" data-stage-key="{{ $stage['key'] ?? '' }}">

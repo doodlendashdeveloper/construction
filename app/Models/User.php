@@ -227,6 +227,17 @@ class User extends Authenticatable
     }
 
     /**
+     * Whether the user may update or approve at least one configured stage —
+     * approve-only roles (e.g. HOD on BOQ) still get stage entry points.
+     */
+    public function canActOnAnyStage(): bool
+    {
+        return collect(SiteStage::configuredStages())
+            ->keys()
+            ->contains(fn (string $stage): bool => $this->canUpdateStage($stage) || $this->canApproveStage($stage));
+    }
+
+    /**
      * Whether the user may approve/complete a stage (approved/completed).
      * Designs: Director approves Architect submissions. BOQ: HOD approves
      * Director uploads. Construction: PM/Director approve.

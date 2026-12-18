@@ -351,13 +351,30 @@ test('project director approves design stages and sees all sites', function (): 
         'status' => 'approved',
         'progress' => 100,
     ])->assertSessionHas('error');
+
+    // Director can update BOQ progress through non-approval statuses
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'boq',
+        'status' => 'in_progress',
+        'progress' => 40,
+    ])->assertRedirect(route('stages.index'));
 });
 
 test('hod approves boq stage but not operational records', function (): void {
     $hod = roleUser('farhan.ali@odconstruction.local');
     $this->actingAs($hod);
 
-    // HOD approves BOQ (design phase already completed on seeded site 1)
+    // HOD can move BOQ through non-approval statuses (design phase already
+    // completed on seeded site 1)
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'boq',
+        'status' => 'in_progress',
+        'progress' => 40,
+    ])->assertRedirect(route('stages.index'));
+
+    // HOD approves BOQ
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => 'boq',
@@ -375,9 +392,10 @@ test('hod approves boq stage but not operational records', function (): void {
         'progress' => 100,
     ])->assertSessionHas('error');
 
-    // HOD's only stage power is BOQ approval — no update rights anywhere,
-    // including stages outside the configured lifecycle ('custom' bucket).
-    $this->assertFalse($hod->canUpdateStage('boq'));
+    // HOD's only stage power is BOQ (update + approve) — no rights on
+    // stages outside the configured lifecycle ('custom' bucket).
+    $this->assertTrue($hod->canUpdateStage('boq'));
+    $this->assertTrue($hod->canApproveStage('boq'));
     $this->assertFalse($hod->canUpdateStage('custom_stage'));
     $this->assertFalse($hod->canApproveStage('custom_stage'));
 

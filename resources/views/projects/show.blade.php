@@ -144,7 +144,7 @@
                                                 <i class="bi bi-person-badge"></i>
                                             </button>
                                         @endif
-                                        @if(auth()->user()->canUpdateAnyStage())
+                                        @if(auth()->user()->canActOnAnyStage())
                                             <button type="button" class="btn btn-light border" title="Update Stage Progress"
                                                 data-bs-toggle="modal" data-bs-target="#progressUpdateModal" data-site-id="{{ $site['id'] }}">
                                                 <i class="bi bi-pencil-square"></i>

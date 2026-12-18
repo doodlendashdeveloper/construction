@@ -50,7 +50,7 @@
 {{-- Lifecycle Pipeline --}}
 <x-card title="Construction Stage Progression" subtitle="Design, BOQ, Construction, Signage &amp; Branding, Handover" class="mb-4">
     <x-slot:actions>
-        @if(collect($siteStages)->contains('can_update'))
+        @if(collect($siteStages)->contains(fn ($stage) => ($stage['can_update'] ?? false) || ($stage['can_approve'] ?? false)))
             <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#siteProgressModal">
                 <i class="bi bi-pencil-square"></i> Update Progress
             </button>

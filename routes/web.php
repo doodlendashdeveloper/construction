@@ -191,11 +191,11 @@ Route::middleware('auth')->group(function (): void {
         return nl2br(Artisan::output());
     });
 
-    Route::get('/fresh-migrations', function () {
-        Artisan::call('migrate:fresh', ['--force' => true]);
+    // Route::get('/fresh-migrations', function () {
+    //     Artisan::call('migrate:fresh', ['--force' => true]);
 
-        return nl2br(Artisan::output());
-    });
+    //     return nl2br(Artisan::output());
+    // });
 
     Route::get('/run-seeders', function () {
         Artisan::call('db:seed', ['--force' => true]);

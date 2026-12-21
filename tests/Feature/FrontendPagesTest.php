@@ -634,9 +634,11 @@ test('construction phase stage update auto-syncs phase timeline', function (): v
     // Remove any seeded Construction Execution phase rows for site 1 to isolate the auto-create.
     PhaseTimeline::where('site_id', 1)->where('phase_name', 'Construction Execution')->delete();
 
+    // civil_flooring is already active on seeded site 1 — finishing is
+    // sequence-locked behind incomplete construction stages.
     $this->post(route('stages.update'), [
         'site_id' => 1,
-        'stage' => 'finishing',
+        'stage' => 'civil_flooring',
         'status' => 'in_progress',
         'progress' => 40,
     ])->assertRedirect();
@@ -649,12 +651,12 @@ test('construction phase stage update auto-syncs phase timeline', function (): v
 
     // Complete the remaining construction-phase stages so the phase closes.
     SiteStage::where('site_id', 1)
-        ->whereIn('stage', ['mep_services', 'civil_flooring'])
+        ->whereIn('stage', ['mep_services', 'finishing'])
         ->update(['status' => 'completed', 'progress' => 100, 'completed_at' => now()->toDateString()]);
 
     $this->post(route('stages.update'), [
         'site_id' => 1,
-        'stage' => 'finishing',
+        'stage' => 'civil_flooring',
         'status' => 'completed',
         'progress' => 100,
     ])->assertRedirect();

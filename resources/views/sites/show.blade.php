@@ -344,13 +344,22 @@
     </div>
 </div>
 @php
+    $lockedStageKeys = \App\Models\SiteStage::lockedStageKeys($site);
     $progressSites = [[
         'id' => $site->id,
         'code' => $site->code,
         'name' => $site->name,
-        'stages' => $site->activeStages()->mapWithKeys(static fn ($stage): array => [
-            $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
-        ])->all(),
+        'stages' => $site->activeStages()->mapWithKeys(static function ($stage) use ($lockedStageKeys): array {
+            return [
+                $stage->stage => [
+                    'status' => $stage->status,
+                    'progress' => $stage->progress,
+                    'label' => $stage->label,
+                    'sequence_locked' => in_array($stage->stage, $lockedStageKeys, true)
+                        && in_array($stage->status, ['not_started', 'on_hold'], true),
+                ],
+            ];
+        })->all(),
     ]];
 @endphp
 

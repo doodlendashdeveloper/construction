@@ -36,7 +36,7 @@ class StageController extends Controller
         })->values();
 
         $siteStageCards = $sites->map(static function (Site $site) use ($user): array {
-            $lockedKeys = $user->canOverrideGates() ? [] : SiteStage::lockedStageKeys($site);
+            $lockedKeys = SiteStage::lockedStageKeys($site);
 
             return [
                 'site_id' => $site->id,
@@ -80,14 +80,24 @@ class StageController extends Controller
         return view('stages.index', [
             'siteStageCards' => $siteStageCards,
             'stageHistory' => $historyQuery->limit(25)->get(),
-            'progressSites' => $sites->map(static fn (Site $site): array => [
-                'id' => $site->id,
-                'code' => $site->code,
-                'name' => $site->name,
-                'stages' => $site->activeStages()->mapWithKeys(static fn (SiteStage $stage): array => [
-                    $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
-                ])->all(),
-            ])->values()->all(),
+            'progressSites' => $sites->map(static function (Site $site): array {
+                $lockedKeys = SiteStage::lockedStageKeys($site);
+
+                return [
+                    'id' => $site->id,
+                    'code' => $site->code,
+                    'name' => $site->name,
+                    'stages' => $site->activeStages()->mapWithKeys(static fn (SiteStage $stage): array => [
+                        $stage->stage => [
+                            'status' => $stage->status,
+                            'progress' => $stage->progress,
+                            'label' => $stage->label,
+                            'sequence_locked' => in_array($stage->stage, $lockedKeys, true)
+                                && in_array($stage->status, ['not_started', 'on_hold'], true),
+                        ],
+                    ])->all(),
+                ];
+            })->values()->all(),
             'stageStats' => [
                 'sites' => $sites->count(),
                 'delayed' => $allSiteStages->where('is_overdue', true)->count(),
@@ -134,8 +144,9 @@ class StageController extends Controller
         $site = Site::findOrFail($validated['site_id']);
         $site->ensureStages();
 
-        // Phase gate: forward activation requires all earlier phases complete.
-        if (in_array($validated['status'], self::FORWARD_STATUSES, true) && ! $user->canOverrideGates()) {
+        // Stage sequence + phase gate apply to every role, including
+        // Director/Admin — lifecycle order is absolute.
+        if (in_array($validated['status'], self::FORWARD_STATUSES, true)) {
             $currentStatus = $site->stages()->where('stage', $validated['stage'])->value('status') ?? 'not_started';
 
             // Stage sequence: a stage may not be started while any earlier

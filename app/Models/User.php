@@ -248,15 +248,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Whether the user may bypass phase gates (start a phase before all
-     * earlier phases are complete). Granted to Director + Admin.
-     */
-    public function canOverrideGates(): bool
-    {
-        return $this->canAccessPermission('stages.gate-override');
-    }
-
-    /**
      * Whether the user may enter a module (route-name prefix or concrete
      * route name), mirroring EnsureModuleAccess for navigation rendering.
      */

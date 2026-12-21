@@ -179,26 +179,26 @@ test('site progress rolls up as the average of phase progresses', function (): v
     $site->recalculateProgress();
     expect((int) $site->fresh()->progress)->toBe(59);
 
-    // Move finishing to 50% → construction phase = (100+60+45+50)/4 = 63.75
-    // → site = round((100+100+100+63.75+0+0)/6) = 61.
+    // Move an already-active stage to 95% → construction phase =
+    // (100+60+95+0)/4 = 63.75 → site = round((100+100+100+63.75+0+0)/6) = 61.
+    // (finishing cannot be used here — it is sequence-locked behind the
+    // incomplete mep_services/civil_flooring stages.)
     $this->post(route('stages.update'), [
         'site_id' => 1,
-        'stage' => 'finishing',
+        'stage' => 'civil_flooring',
         'status' => 'in_progress',
-        'progress' => 50,
+        'progress' => 95,
     ])->assertRedirect(route('stages.index'));
 
     expect((int) $site->fresh()->progress)->toBe(61);
 });
 
-test('directors and admins can override phase gates', function (): void {
+test('stage sequence is enforced for every role including directors and admins', function (): void {
     $director = lifecycleUser('sana.iqbal@odconstruction.local');
+    $admin = lifecycleUser('admin@mail.com');
 
-    expect($director->canOverrideGates())->toBeTrue();
-    expect(lifecycleUser('asma.noor@odconstruction.local')->canOverrideGates())->toBeFalse();
-
-    // Handover is gated behind every earlier phase — incomplete on site 1,
-    // but the Director's gate-override lets the update through.
+    // Handover is last in the lifecycle — earlier construction stages are
+    // still incomplete on seeded site 1, so even privileged roles are blocked.
     $this->actingAs($director);
 
     $this->post(route('stages.update'), [
@@ -206,10 +206,42 @@ test('directors and admins can override phase gates', function (): void {
         'stage' => 'handover',
         'status' => 'in_progress',
         'progress' => 5,
-    ])->assertRedirect(route('stages.index'));
+    ])->assertSessionHas('error');
 
     expect(SiteStage::where('site_id', 1)->where('stage', 'handover')->value('status'))
-        ->toBe('in_progress');
+        ->toBe('not_started');
+
+    // Admin is blocked the same way — finishing cannot start while earlier
+    // construction stages remain incomplete.
+    $this->actingAs($admin);
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'in_progress',
+        'progress' => 5,
+    ])->assertSessionHas('error');
+
+    expect(SiteStage::where('site_id', 1)->where('stage', 'finishing')->value('status'))
+        ->toBe('not_started');
+});
+
+test('locked stages are flagged for every role in the stage matrix', function (): void {
+    $admin = lifecycleUser('admin@mail.com');
+
+    $response = $this->actingAs($admin)->get(route('stages.index'));
+
+    $response->assertOk();
+    $cards = collect($response->viewData('siteStageCards'));
+    $site1 = $cards->firstWhere('site_id', 1);
+
+    // finishing sits after incomplete mep_services/civil_flooring — locked.
+    $finishing = collect($site1['stages'])->firstWhere('key', 'finishing');
+    expect($finishing['sequence_locked'])->toBeTrue();
+
+    // The currently-active stage is not locked.
+    $mep = collect($site1['stages'])->firstWhere('key', 'mep_services');
+    expect($mep['sequence_locked'])->toBeFalse();
 });
 
 test('pm approves signage and handover phases', function (): void {

@@ -173,7 +173,28 @@ document.addEventListener('DOMContentLoaded', () => {
         return parseInt(siteSelect?.value || '0', 10);
     };
 
+    const syncStageLocks = () => {
+        const site = sites.find((entry) => entry.id === currentSiteId());
+        [...stageSelect.options].forEach((option) => {
+            const stage = site?.stages?.[option.value];
+            const locked = !!stage?.sequence_locked
+                && ['not_started', 'on_hold'].includes(stage.status);
+            const base = option.dataset.baseLabel || option.textContent.replace(/\s*\(locked\)\s*$/, '');
+            option.dataset.baseLabel = base;
+            option.disabled = locked;
+            option.textContent = locked ? `${base} (locked)` : base;
+        });
+
+        if (stageSelect.selectedOptions[0]?.disabled) {
+            const firstEnabled = [...stageSelect.options].find((option) => !option.disabled);
+            if (firstEnabled) {
+                stageSelect.value = firstEnabled.value;
+            }
+        }
+    };
+
     const fillStageDefaults = () => {
+        syncStageLocks();
         syncStatusOptions();
         const site = sites.find((entry) => entry.id === currentSiteId());
         const stage = site?.stages?.[stageSelect.value];

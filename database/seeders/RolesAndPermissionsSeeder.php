@@ -50,7 +50,6 @@ class RolesAndPermissionsSeeder extends Seeder
         'stage.handover.approve',
         'stage.custom.update',
         'stage.custom.approve',
-        'stages.gate-override',
     ];
 
     /**
@@ -74,7 +73,6 @@ class RolesAndPermissionsSeeder extends Seeder
             'stage.signage.update', 'stage.signage.approve',
             'stage.handover.update', 'stage.handover.approve',
             'stage.custom.update',
-            'stages.gate-override',
         ],
 
         'HOD' => [

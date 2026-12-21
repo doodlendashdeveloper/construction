@@ -337,7 +337,21 @@ test('project director approves design stages and sees all sites', function (): 
         'progress' => 100,
     ])->assertSessionHas('error');
 
-    // Director can update BOQ progress through non-approval statuses
+    // Phase gates apply to every role: BOQ stays gated until the design
+    // phase stages are fully completed (approved alone does not unlock).
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'boq',
+        'status' => 'in_progress',
+        'progress' => 40,
+    ])->assertSessionHas('error');
+
+    // With the design phase completed, the Director can update BOQ
+    // progress through non-approval statuses.
+    SiteStage::where('site_id', 1)
+        ->whereIn('stage', ['asbuilt', '2d_design', '3d_design'])
+        ->update(['status' => 'completed', 'progress' => 100]);
+
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => 'boq',

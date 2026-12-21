@@ -71,7 +71,7 @@ class SiteController extends Controller
                 'actor' => $entry->actor ?? $entry->user?->name ?? 'System',
             ]);
 
-        $lockedStageKeys = $request->user()->canOverrideGates() ? [] : SiteStage::lockedStageKeys($site);
+        $lockedStageKeys = SiteStage::lockedStageKeys($site);
 
         return view('sites.show', [
             'site' => $site,

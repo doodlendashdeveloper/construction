@@ -102,6 +102,7 @@ class MediaController extends Controller
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
             'Content-Length' => (string) strlen($binary),
             'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

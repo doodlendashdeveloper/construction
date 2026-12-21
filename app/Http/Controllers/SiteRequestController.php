@@ -270,6 +270,10 @@ class SiteRequestController extends Controller
             return back()->with('error', 'You cannot review a request you submitted yourself.');
         }
 
+        if (! $request->user()->canAccessSite((int) $siteRequest->site_id)) {
+            abort(403);
+        }
+
         if ($siteRequest->status !== 'pending') {
             return back()->with('error', 'This request has already been reviewed.');
         }

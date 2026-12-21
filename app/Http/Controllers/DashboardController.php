@@ -75,9 +75,15 @@ class DashboardController extends Controller
                     'code' => $p->code,
                     'sites_count' => $p->sites->count(),
                 ])->values()->all(),
-                'pending_requests' => SiteRequest::where('status', 'pending')->count(),
-                'pending_demands' => Demand::where('status', 'pending')->count(),
-                'pending_utilizations' => Utilization::where('status', 'pending')->count(),
+                'pending_requests' => SiteRequest::where('status', 'pending')
+                    ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                    ->count(),
+                'pending_demands' => Demand::where('status', 'pending')
+                    ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                    ->count(),
+                'pending_utilizations' => Utilization::where('status', 'pending')
+                    ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                    ->count(),
                 'pending_logs' => DailyLog::where('status', 'submitted')
                     ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
                     ->count(),

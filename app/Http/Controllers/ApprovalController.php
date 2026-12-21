@@ -18,10 +18,22 @@ class ApprovalController extends Controller
     {
         abort_unless($request->user()->canApproveOperationally() || $request->user()->isManagement(), 403);
 
+        $user = $request->user();
+        $siteIds = $user->seesAllSites() ? null : ($user->visibleSites()->modelKeys() ?: [0]);
+
         return view('approvals.index', [
-            'requests' => SiteRequest::with('site.project', 'requester')->where('status', 'pending')->latest('submitted_at')->get(),
-            'demands' => Demand::with('site.project', 'creator', 'items')->where('status', 'pending')->latest('date')->latest('id')->get(),
-            'utilizations' => Utilization::with('demand', 'site.project', 'user', 'items')->where('status', 'pending')->latest('date')->latest('id')->get(),
+            'requests' => SiteRequest::with('site.project', 'requester')
+                ->where('status', 'pending')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                ->latest('submitted_at')->get(),
+            'demands' => Demand::with('site.project', 'creator', 'items')
+                ->where('status', 'pending')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                ->latest('date')->latest('id')->get(),
+            'utilizations' => Utilization::with('demand', 'site.project', 'user', 'items')
+                ->where('status', 'pending')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                ->latest('date')->latest('id')->get(),
         ]);
     }
 
@@ -32,8 +44,12 @@ class ApprovalController extends Controller
     {
         abort_unless($request->user()->canApproveOperationally() || $request->user()->isManagement(), 403);
 
+        $user = $request->user();
+        $siteIds = $user->seesAllSites() ? null : ($user->visibleSites()->modelKeys() ?: [0]);
+
         $requests = SiteRequest::with('site', 'requester', 'reviewer')
             ->whereIn('status', ['approved', 'rejected'])
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->latest('reviewed_at')
             ->limit(50)
             ->get()
@@ -52,6 +68,7 @@ class ApprovalController extends Controller
 
         $demands = Demand::with('site', 'creator', 'approver')
             ->whereIn('status', ['approved', 'rejected', 'closed'])
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->latest('approved_at')
             ->limit(50)
             ->get()
@@ -70,6 +87,7 @@ class ApprovalController extends Controller
 
         $utilizations = Utilization::with('site', 'user', 'approver')
             ->whereIn('status', ['approved', 'rejected', 'closed'])
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->latest('approved_at')
             ->limit(50)
             ->get()

@@ -202,15 +202,29 @@ class ProjectController extends Controller
         }
 
         try {
-            $managerId = $validator->validated()['manager_id'] ?? null;
+            DB::transaction(function () use ($site, $validator): void {
+                $previousManagerId = $site->manager_id;
+                $managerId = $validator->validated()['manager_id'] ?? null;
 
-            $site->update(['manager_id' => $managerId]);
+                $site->update(['manager_id' => $managerId]);
 
-            // Keep the user_sites grant in sync so the SM can actually
-            // reach the site's operational modules.
-            if ($managerId !== null) {
-                $site->assignees()->syncWithoutDetaching([$managerId]);
-            }
+                // Keep the user_sites grant in sync so the SM can actually
+                // reach the site's operational modules. Clearing the manager
+                // also revokes the previous manager's site-only grant unless
+                // they still hold the site through another assignee row.
+                $site->assignees()->syncWithoutDetaching(array_filter([$managerId]));
+
+                if ($managerId === null && $previousManagerId !== null) {
+                    $stillAssigned = $site->assignees()
+                        ->where('users.id', $previousManagerId)
+                        ->where('users.role', '!=', 'Site Manager')
+                        ->exists();
+
+                    if (! $stillAssigned) {
+                        $site->assignees()->detach($previousManagerId);
+                    }
+                }
+            });
 
             return redirect()
                 ->route('projects.show', $project->id)

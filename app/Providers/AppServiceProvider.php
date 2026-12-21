@@ -27,27 +27,32 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('layouts.app', function ($view): void {
-            $view->with('pendingRequestsBadge', SiteRequest::where('status', 'pending')->count());
-
             if (! auth()->check()) {
-                $view->with('topbarNotifications', collect());
+                $view->with('pendingRequestsBadge', 0);
                 $view->with('pendingApprovalsBadge', 0);
+                $view->with('topbarNotifications', collect());
 
                 return;
             }
 
-            $view->with('pendingApprovalsBadge', auth()->user()->canApproveOperationally()
-                ? SiteRequest::where('status', 'pending')->count()
-                    + Demand::where('status', 'pending')->count()
-                    + Utilization::where('status', 'pending')->count()
+            $user = auth()->user();
+            $siteIds = $user->seesAllSites() ? null : ($user->visibleSites()->modelKeys() ?: [0]);
+            $scope = fn ($q) => $siteIds === null ? $q : $q->whereIn('site_id', $siteIds);
+
+            $view->with('pendingRequestsBadge', $scope(SiteRequest::where('status', 'pending'))->count());
+
+            $view->with('pendingApprovalsBadge', $user->canApproveOperationally()
+                ? $scope(SiteRequest::where('status', 'pending'))->count()
+                    + $scope(Demand::where('status', 'pending'))->count()
+                    + $scope(Utilization::where('status', 'pending'))->count()
                 : 0);
 
             $notifications = collect();
 
-            SiteRequest::with('site')
+            $scope(SiteRequest::with('site')
                 ->where('status', 'pending')
                 ->latest('submitted_at')
-                ->limit(3)
+                ->limit(3))
                 ->get()
                 ->each(function (SiteRequest $request) use ($notifications): void {
                     $notifications->push([
@@ -59,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
                     ]);
                 });
 
-            $delayedPhases = PhaseTimeline::with('site')
+            $delayedPhases = $scope(PhaseTimeline::with('site'))
                 ->get()
                 ->filter(fn (PhaseTimeline $phase): bool => $phase->delay_days > 0)
                 ->sortByDesc('delay_days')
@@ -76,7 +81,7 @@ class AppServiceProvider extends ServiceProvider
                 ]);
             }
 
-            $todayLogs = DailyLog::whereDate('report_date', today())->count();
+            $todayLogs = $scope(DailyLog::whereDate('report_date', today()))->count();
             if ($todayLogs > 0) {
                 $notifications->push([
                     'tone' => 'info',

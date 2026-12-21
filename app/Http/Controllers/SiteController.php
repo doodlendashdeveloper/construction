@@ -13,6 +13,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -170,31 +171,33 @@ class SiteController extends Controller
         }
 
         try {
-            $site->update($validator->validated());
+            DB::transaction(function () use ($request, $site, $validator): void {
+                $site->update($validator->validated());
 
-            // Sync stage durations if provided
-            if ($request->has('stage_durations')) {
-                $durations = collect($request->input('stage_durations', []))
-                    ->map(fn ($days) => $days !== null && $days !== '' ? (int) $days : null)
-                    ->all();
-                $site->syncStageDurations($durations);
-            }
+                // Sync stage durations if provided
+                if ($request->has('stage_durations')) {
+                    $durations = collect($request->input('stage_durations', []))
+                        ->map(fn ($days) => $days !== null && $days !== '' ? (int) $days : null)
+                        ->all();
+                    $site->syncStageDurations($durations);
+                }
 
-            // Sync site assignees, restricted by the actor's role:
-            // PMs may only assign Site Managers; Director/Admin may also
-            // assign Architects and Project Managers.
-            if ($request->has('assignee_ids')) {
-                $allowedRoles = $request->user()->canAssignTeam()
-                    ? ['Project Manager', 'Architect', 'Site Manager']
-                    : ['Site Manager'];
+                // Sync site assignees, restricted by the actor's role:
+                // PMs may only assign Site Managers; Director/Admin may also
+                // assign Architects and Project Managers.
+                if ($request->has('assignee_ids')) {
+                    $allowedRoles = $request->user()->canAssignTeam()
+                        ? ['Project Manager', 'Architect', 'Site Manager']
+                        : ['Site Manager'];
 
-                $assigneeIds = User::whereIn('id', $request->input('assignee_ids', []))
-                    ->whereIn('role', $allowedRoles)
-                    ->pluck('id')
-                    ->all();
+                    $assigneeIds = User::whereIn('id', $request->input('assignee_ids', []))
+                        ->whereIn('role', $allowedRoles)
+                        ->pluck('id')
+                        ->all();
 
-                $site->assignees()->sync($assigneeIds);
-            }
+                    $site->assignees()->sync($assigneeIds);
+                }
+            });
 
             return redirect()
                 ->route('sites.show', $site->id)
@@ -227,25 +230,28 @@ class SiteController extends Controller
 
         try {
             $validated = $validator->validated();
-            $managerId = $validated['manager_id'] ?? null;
 
-            $site->update(['manager_id' => $managerId]);
+            DB::transaction(function () use ($site, $validated): void {
+                $managerId = $validated['manager_id'] ?? null;
 
-            // Site Managers with access = primary manager + additional
-            // assignees, all held on the user_sites pivot.
-            $smAccessIds = User::whereIn('id', $validated['additional_manager_ids'] ?? [])
-                ->where('role', 'Site Manager')
-                ->pluck('id');
+                $site->update(['manager_id' => $managerId]);
 
-            if ($managerId !== null) {
-                $smAccessIds->push($managerId);
-            }
-            $smAccessIds = $smAccessIds->unique()->values();
+                // Site Managers with access = primary manager + additional
+                // assignees, all held on the user_sites pivot.
+                $smAccessIds = User::whereIn('id', $validated['additional_manager_ids'] ?? [])
+                    ->where('role', 'Site Manager')
+                    ->pluck('id');
 
-            $currentSmIds = $site->assignees()->where('role', 'Site Manager')->pluck('users.id');
+                if ($managerId !== null) {
+                    $smAccessIds->push($managerId);
+                }
+                $smAccessIds = $smAccessIds->unique()->values();
 
-            $site->assignees()->detach($currentSmIds->diff($smAccessIds)->all());
-            $site->assignees()->syncWithoutDetaching($smAccessIds->all());
+                $currentSmIds = $site->assignees()->where('role', 'Site Manager')->pluck('users.id');
+
+                $site->assignees()->detach($currentSmIds->diff($smAccessIds)->all());
+                $site->assignees()->syncWithoutDetaching($smAccessIds->all());
+            });
 
             return redirect()
                 ->route('sites.show', $site->id)
@@ -277,17 +283,19 @@ class SiteController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
-        $selectedIds = User::whereIn('id', $validator->validated()['user_ids'] ?? [])
-            ->whereIn('role', $teamRoles)
-            ->pluck('id');
-
         try {
-            $currentTeamIds = $site->assignees()
-                ->whereIn('users.role', $teamRoles)
-                ->pluck('users.id');
+            $selectedIds = User::whereIn('id', $validator->validated()['user_ids'] ?? [])
+                ->whereIn('role', $teamRoles)
+                ->pluck('id');
 
-            $site->assignees()->detach($currentTeamIds->diff($selectedIds)->all());
-            $site->assignees()->syncWithoutDetaching($selectedIds->all());
+            DB::transaction(function () use ($site, $teamRoles, $selectedIds): void {
+                $currentTeamIds = $site->assignees()
+                    ->whereIn('users.role', $teamRoles)
+                    ->pluck('users.id');
+
+                $site->assignees()->detach($currentTeamIds->diff($selectedIds)->all());
+                $site->assignees()->syncWithoutDetaching($selectedIds->all());
+            });
 
             return redirect()
                 ->route('sites.show', $site->id)

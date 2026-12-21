@@ -38,6 +38,20 @@ class MediaStore
             default => $declaredType,
         };
 
+        // Only serve/accept mimes we whitelist — anything else (e.g. text/html
+        // smuggled in via a forged declared type) must be rejected outright,
+        // since attachments are streamed back inline on this origin.
+        $mimeAllowed = match ($mediaType) {
+            'photo' => str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml',
+            'video' => in_array($mime, ['video/mp4', 'video/webm', 'video/quicktime'], true),
+            'pdf' => $mime === 'application/pdf',
+            default => false,
+        };
+
+        if (! $mimeAllowed) {
+            return null;
+        }
+
         $binary = base64_decode($payload, true);
 
         if ($binary === false || $binary === '') {

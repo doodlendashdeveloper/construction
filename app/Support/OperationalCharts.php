@@ -154,19 +154,25 @@ class OperationalCharts
             return (int) $site->progress;
         }
 
-        $percents = $timelines->map(function (PhaseTimeline $phase): float {
-            $start = Carbon::parse($phase->approved_start_date);
-            $end = Carbon::parse($phase->approved_end_date);
-            $duration = max(1, $start->diffInDays($end));
+        $percents = $timelines
+            ->filter(fn (PhaseTimeline $phase): bool => $phase->approved_start_date !== null && $phase->approved_end_date !== null)
+            ->map(function (PhaseTimeline $phase): float {
+                $start = Carbon::parse($phase->approved_start_date);
+                $end = Carbon::parse($phase->approved_end_date);
+                $duration = max(1, $start->diffInDays($end));
 
-            if ($end->isPast()) {
-                return 100.0;
-            }
+                if ($end->isPast()) {
+                    return 100.0;
+                }
 
-            $elapsed = max(0, min($duration, $start->diffInDays(now())));
+                $elapsed = max(0, min($duration, $start->diffInDays(now())));
 
-            return ($elapsed / $duration) * 100;
-        });
+                return ($elapsed / $duration) * 100;
+            });
+
+        if ($percents->isEmpty()) {
+            return (int) $site->progress;
+        }
 
         return (int) round($percents->avg());
     }

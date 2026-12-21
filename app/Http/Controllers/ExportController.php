@@ -28,7 +28,7 @@ class ExportController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, $headers);
             foreach ($rows as $row) {
-                fputcsv($out, $row);
+                fputcsv($out, array_map(self::csvSafe(...), $row));
             }
             fclose($out);
         }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -57,6 +57,19 @@ class ExportController extends Controller
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('operational-report-'.now()->format('Y-m-d').'.pdf');
+    }
+
+    /**
+     * Neutralize spreadsheet formula injection: text cells beginning with
+     * =, +, -, @ (or tab/CR) are executed as formulas by Excel/Sheets.
+     */
+    private static function csvSafe(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '' || ! preg_match('/^[=+\-@\t\r]/', $value)) {
+            return $value;
+        }
+
+        return "'".$value;
     }
 
     /**

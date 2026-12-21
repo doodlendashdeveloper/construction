@@ -64,6 +64,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'demands.ledger', 'utilizations.ledger',
             'projects.', 'sites.', 'daily-logs.', 'media.', 'documents.', 'stages.', 'timelines.',
             'management.access', 'sites.view-all', 'media.upload', 'projects.manage', 'team.assign',
+            'daily-logs.verify',
             'stage.design.update', 'stage.design.approve',
             'stage.boq.update',
             'stage.construction.update', 'stage.construction.approve',
@@ -78,7 +79,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'demands.ledger', 'utilizations.ledger',
             'projects.', 'sites.', 'daily-logs.', 'requests.', 'demands.', 'utilizations.',
             'media.', 'documents.', 'stages.', 'timelines.',
-            'management.access', 'sites.view-all',
+            'management.access', 'sites.view-all', 'daily-logs.verify',
             'stage.boq.update', 'stage.boq.approve',
         ],
 

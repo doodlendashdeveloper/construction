@@ -167,42 +167,6 @@
     </div>
 </div>
 
-{{-- Project Team Assignment (Director / Admin) --}}
-@if($canAssignTeam)
-    <div class="row g-3 mb-4">
-        <div class="col-12">
-            <x-card title="Project Team" subtitle="Assign Architects and Project Managers to this project. Site-level access is granted separately on each site." class="h-100">
-                <form action="{{ route('projects.team', $project['id']) }}" method="post">
-                    @csrf
-                    @php $selectedTeam = old('user_ids', $projectTeam->pluck('id')->all()); @endphp
-                    <div class="row g-3">
-                        @forelse($teamUsers as $member)
-                            <div class="col-12 col-md-6 col-xl-4">
-                                <div class="form-check border rounded-3 p-3 h-100" style="background-color: var(--od-bg-subtle);">
-                                    <input class="form-check-input" type="checkbox" name="user_ids[]" value="{{ $member->id }}" id="team_{{ $member->id }}" @checked(in_array($member->id, array_map('intval', (array) $selectedTeam), true))>
-                                    <label class="form-check-label w-100" for="team_{{ $member->id }}">
-                                        <span class="fw-semibold d-block">{{ $member->name }}</span>
-                                        <span class="text-muted small">{{ $member->role }}</span>
-                                    </label>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="col-12">
-                                <x-empty-state icon="bi-people" title="No assignable users" description="Create Architect or Project Manager accounts under Users & Site Access first." />
-                            </div>
-                        @endforelse
-                    </div>
-                    <div class="d-flex justify-content-end mt-3">
-                        <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
-                            <i class="bi bi-check-lg"></i> Save Team
-                        </button>
-                    </div>
-                </form>
-            </x-card>
-        </div>
-    </div>
-@endif
-
 {{-- Add Site Modal (Madni project_sites Pattern) --}}
 <div class="modal fade" id="addProjectSiteModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">

@@ -478,6 +478,24 @@
                      @if($flashError) data-error="{{ $flashError }}" @endif
                      hidden></div>
             @endif
+            @if(session('impersonator_name'))
+                <div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 py-2 mb-3">
+                    <div class="d-flex align-items-center gap-2 small">
+                        <i class="bi bi-person-badge fs-5"></i>
+                        <span>
+                            Viewing as <strong>{{ auth()->user()->name }}</strong>
+                            <span class="text-muted">({{ auth()->user()->role }})</span>
+                            &mdash; impersonated by {{ session('impersonator_name') }}
+                        </span>
+                    </div>
+                    <form method="post" action="{{ route('impersonation.leave') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-dark text-nowrap">
+                            <i class="bi bi-arrow-counterclockwise"></i> Return to {{ session('impersonator_name') }}
+                        </button>
+                    </form>
+                </div>
+            @endif
             @yield('content')
         </main>
 

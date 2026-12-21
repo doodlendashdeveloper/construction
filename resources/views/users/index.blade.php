@@ -88,6 +88,20 @@
                                 <a href="{{ route('users.edit', $user['id']) }}" class="btn btn-sm btn-light border" title="Assign Sites &amp; Permissions">
                                     <i class="bi bi-buildings"></i>
                                 </a>
+                                @if(auth()->user()->isAdministrator() && $user->id !== auth()->id())
+                                    <form action="{{ route('users.impersonate', $user['id']) }}" method="post" class="d-inline">
+                                        @csrf
+                                        <button type="submit"
+                                                class="btn btn-sm btn-light border"
+                                                title="Sign in as {{ $user['name'] }}"
+                                                data-confirm="Sign in as {{ $user['name'] }} ({{ $user['role'] }})? You will see the system exactly as they do."
+                                                data-confirm-title="Impersonate User"
+                                                data-confirm-label="Sign In As"
+                                                data-confirm-tone="primary">
+                                            <i class="bi bi-box-arrow-in-right"></i>
+                                        </button>
+                                    </form>
+                                @endif
                                 @if(empty($user['is_protected']) && empty($user['is_current']))
                                     <form action="{{ route('users.destroy', $user['id']) }}" method="post" class="d-inline">
                                         @csrf

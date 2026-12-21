@@ -127,6 +127,34 @@ class SiteStage extends Model
     }
 
     /**
+     * Keys of stages that sit after the first incomplete stage in the
+     * configured lifecycle — i.e. stages that may not be started yet.
+     * The first incomplete stage itself is startable and is not included.
+     *
+     * @return array<int, string>
+     */
+    public static function lockedStageKeys(Site $site): array
+    {
+        $statuses = $site->activeStages()->pluck('status', 'stage');
+        $locked = false;
+        $keys = [];
+
+        foreach (array_keys(static::configuredStages()) as $key) {
+            if ($locked) {
+                $keys[] = $key;
+
+                continue;
+            }
+
+            if (($statuses[$key] ?? 'not_started') !== 'completed') {
+                $locked = true;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * Required info fields for a stage's forward transitions.
      *
      * @return array<int, string>
@@ -247,7 +275,7 @@ class SiteStage extends Model
                 'in_progress' => 'Ongoing',
                 'on_hold' => 'On Hold',
                 'completed' => 'Done',
-                default => 'Pending',
+                default => 'Not Started',
             };
         });
     }

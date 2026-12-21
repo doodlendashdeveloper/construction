@@ -87,7 +87,11 @@
                     </div>
                 @endif
                 <div class="d-flex gap-1 mt-2">
-                    @if($updateModalId && $siteId && (($stage['can_update'] ?? true) || ($stage['can_approve'] ?? false)))
+                    @if($updateModalId && $siteId && ($stage['sequence_locked'] ?? false))
+                        <span class="btn btn-sm btn-outline-secondary flex-grow-1 disabled" title="Complete the previous stage first">
+                            <i class="bi bi-lock"></i> Locked
+                        </span>
+                    @elseif($updateModalId && $siteId && (($stage['can_update'] ?? true) || ($stage['can_approve'] ?? false)))
                         <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
                             data-bs-toggle="modal" data-bs-target="#{{ $updateModalId }}"
                             data-site-id="{{ $siteId }}" data-site-label="{{ $siteCode }} — {{ $siteName }}" data-stage-key="{{ $stage['key'] ?? '' }}">

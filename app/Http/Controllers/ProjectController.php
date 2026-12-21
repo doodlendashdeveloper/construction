@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Spatie\Permission\Models\Role;
 
 class ProjectController extends Controller
 {
@@ -163,10 +162,10 @@ class ProjectController extends Controller
     {
         abort_unless($request->user()->canAccessProject($id), 403);
 
-        $project = Project::with(['sites.manager', 'sites.stages', 'assignees'])->findOrFail($id);
+        $project = Project::with(['sites.manager', 'sites.stages'])->findOrFail($id);
 
         $projectSites = $project->sites;
-        if (! $request->user()->seesAllSites() && ! $request->user()->isProjectManager()) {
+        if (! $request->user()->seesAllSites()) {
             $allowed = $request->user()->visibleSites()->modelKeys();
             $projectSites = $projectSites->whereIn('id', $allowed)->values();
         }
@@ -176,53 +175,7 @@ class ProjectController extends Controller
             'projectSites' => $projectSites,
             'supervisors' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
             'siteManagers' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
-            'projectTeam' => $project->assignees->whereIn('role', $this->teamRoleNames())->values(),
-            'teamUsers' => User::whereIn('role', $this->teamRoleNames())->orderBy('name')->get(['id', 'name', 'role']),
-            'canAssignTeam' => $request->user()->canAssignTeam() && $request->user()->canAccessProject($id),
         ]);
-    }
-
-    /**
-     * Sync the project's assignable team (Architects and Project Managers).
-     * Membership in other roles is left untouched.
-     */
-    public function syncTeam(Request $request, int $id): RedirectResponse
-    {
-        abort_unless($request->user()->canAssignTeam(), 403);
-        abort_unless($request->user()->canAccessProject($id), 403);
-
-        $project = Project::findOrFail($id);
-
-        $validator = Validator::make($request->all(), [
-            'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
-        ]);
-
-        if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput();
-        }
-
-        $teamRoles = $this->teamRoleNames();
-        $allowedIds = User::whereIn('id', $validator->validated()['user_ids'] ?? [])
-            ->whereIn('role', $teamRoles)
-            ->pluck('id');
-
-        try {
-            DB::transaction(function () use ($project, $allowedIds, $teamRoles): void {
-                $currentTeamIds = $project->assignees()
-                    ->whereIn('users.role', $teamRoles)
-                    ->pluck('users.id');
-
-                $project->assignees()->detach($currentTeamIds->diff($allowedIds)->all());
-                $project->assignees()->syncWithoutDetaching($allowedIds->all());
-            });
-
-            return redirect()
-                ->route('projects.show', $project->id)
-                ->with('success', "Project team for {$project->name} updated.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage())->withInput();
-        }
     }
 
     /**
@@ -237,6 +190,7 @@ class ProjectController extends Controller
 
         $project = Project::findOrFail($id);
         $site = $project->sites()->findOrFail($siteId);
+        abort_unless($request->user()->canAccessSite($site->id), 403);
 
         $validator = Validator::make($request->all(), [
             'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['Site Manager', 'Administrator'])],
@@ -321,20 +275,6 @@ class ProjectController extends Controller
         $site->ensureStages();
 
         return $site;
-    }
-
-    /**
-     * Role names eligible for project team membership: Project Manager plus
-     * any role granted the sites.project-scoped permission (e.g. Architect
-     * or custom design/oversight roles).
-     *
-     * @return array<int, string>
-     */
-    private function teamRoleNames(): array
-    {
-        return Role::permission('sites.project-scoped')->pluck('name')
-            ->push('Project Manager')
-            ->unique()->values()->all();
     }
 
     /**

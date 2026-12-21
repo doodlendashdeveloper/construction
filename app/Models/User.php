@@ -319,9 +319,9 @@ class User extends Authenticatable
     }
 
     /**
-     * IDs of projects this user may access. Admin/HOD see all; PM sees
-     * assigned projects plus projects they created; SM sees the parent
-     * projects of their assigned sites (read-only context).
+     * IDs of projects this user may access. Admin/HOD see all; everyone else
+     * sees the parent projects of their assigned sites, plus projects they
+     * created (PM oversight).
      *
      * @return array<int, int>
      */
@@ -331,23 +331,14 @@ class User extends Authenticatable
             return Project::query()->pluck('id')->map(fn ($id): int => (int) $id)->all();
         }
 
-        if ($this->isProjectManager()) {
-            return $this->projects()->pluck('projects.id')
-                ->merge(Project::where('user_id', $this->id)->pluck('id'))
-                ->map(fn ($id): int => (int) $id)
-                ->unique()->values()->all();
-        }
-
         $siteProjectIds = Site::whereIn('id', $this->authorizedSites()->pluck('sites.id')
             ->merge($this->managedSites()->pluck('sites.id'))->unique())
             ->pluck('project_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()->values()->all();
 
-        // Project-scoped roles (e.g. Architect) see every project they are a
-        // team member of, plus the parent projects of directly assigned sites.
-        if ($this->canAccessPermission('sites.project-scoped')) {
-            return $this->projects()->pluck('projects.id')
+        if ($this->isProjectManager()) {
+            return Project::where('user_id', $this->id)->pluck('id')
                 ->merge($siteProjectIds)
                 ->map(fn ($id): int => (int) $id)
                 ->unique()->values()->all();
@@ -386,8 +377,9 @@ class User extends Authenticatable
     }
 
     /**
-     * Sites this user may access. Admin/HOD see every site; PM sees sites
-     * inside their projects; SM sees authorized + directly managed sites.
+     * Sites this user may access. Admin/HOD see every site; everyone else
+     * sees only their directly assigned sites (authorized + managed), plus —
+     * for PMs — every site inside projects they created.
      *
      * @param  array<int, string>  $with
      * @return Collection<int, Site>
@@ -400,25 +392,18 @@ class User extends Authenticatable
             return $query->get();
         }
 
-        if ($this->isProjectManager()) {
-            return $query->whereIn('sites.project_id', $this->visibleProjectIds() ?: [0])->get();
-        }
-
         $directIds = $this->authorizedSites()->pluck('sites.id')
             ->merge($this->managedSites()->pluck('sites.id'))
             ->unique()->values();
 
-        // Project-scoped roles see all sites of member projects plus any
-        // sites assigned to them directly.
-        if ($this->canAccessPermission('sites.project-scoped')) {
-            $memberProjectIds = $this->projects()->pluck('projects.id') ?: [0];
+        $createdProjectIds = $this->isProjectManager()
+            ? Project::where('user_id', $this->id)->pluck('id')
+            : collect();
 
-            return $query->where(fn ($q) => $q
-                ->whereIn('sites.project_id', $memberProjectIds)
-                ->orWhereIn('sites.id', $directIds))->get();
-        }
-
-        return $query->whereIn('sites.id', $directIds)->get();
+        return $query->where(fn ($q) => $q
+            ->whereIn('sites.id', $directIds)
+            ->when($createdProjectIds->isNotEmpty(), fn ($q2) => $q2->orWhereIn('sites.project_id', $createdProjectIds)))
+            ->get();
     }
 
     /**
@@ -430,12 +415,6 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->isProjectManager()) {
-            return Site::whereKey($siteId)
-                ->whereIn('project_id', $this->visibleProjectIds() ?: [0])
-                ->exists();
-        }
-
         $direct = $this->authorizedSites()->where('sites.id', $siteId)->exists()
             || $this->managedSites()->where('sites.id', $siteId)->exists();
 
@@ -443,9 +422,9 @@ class User extends Authenticatable
             return true;
         }
 
-        if ($this->canAccessPermission('sites.project-scoped')) {
+        if ($this->isProjectManager()) {
             return Site::whereKey($siteId)
-                ->whereIn('project_id', $this->projects()->pluck('projects.id') ?: [0])
+                ->whereIn('project_id', Project::where('user_id', $this->id)->pluck('id') ?: [0])
                 ->exists();
         }
 

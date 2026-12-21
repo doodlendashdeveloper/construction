@@ -101,7 +101,7 @@
                 </div>
             </x-card>
 
-            <x-card title="Assigned Team Members" subtitle="{{ auth()->user()->canAssignTeam() ? 'Architects and Site Managers' : 'Site Managers' }} granted access to this site." class="mb-3">
+            <x-card title="Assigned Team Members" subtitle="{{ auth()->user()->canAssignTeam() ? 'Project Managers, Architects and Site Managers' : 'Site Managers' }} granted access to this site." class="mb-3">
                 @php $selectedAssignees = array_map('intval', (array) old('assignee_ids', $assigneeIds)); @endphp
                 <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
                     @forelse($assignableUsers as $user)

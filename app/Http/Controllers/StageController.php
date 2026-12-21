@@ -39,32 +39,38 @@ class StageController extends Controller
             return ($delayCount * 100) + ($activeCount * 10);
         })->values();
 
-        $siteStageCards = $sites->map(static fn (Site $site): array => [
-            'site_id' => $site->id,
-            'site_code' => $site->code,
-            'site_name' => $site->name,
-            'project_name' => $site->project_name,
-            'delay_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => $s->is_overdue)->count(),
-            'active_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count(),
-            'stages' => $site->activeStages()->map(static fn (SiteStage $stage): array => [
-                'stage_id' => $stage->id,
-                'key' => $stage->stage,
-                'label' => $stage->label,
-                'status' => $stage->status,
-                'progress' => $stage->progress,
-                'date_label' => $stage->date_label,
-                'planned_duration_days' => $stage->planned_duration_days,
-                'started_at' => $stage->started_at?->toDateString(),
-                'planned_end_date' => $stage->planned_end_date?->toDateString(),
-                'completed_at' => $stage->completed_at?->toDateString(),
-                'is_overdue' => $stage->is_overdue,
-                'delay_days' => $stage->delay_days,
-                'delay_reason' => $stage->delay_reason,
-                'delay_acknowledged_at' => $stage->delay_acknowledged_at?->toDateTimeString(),
-                'can_update' => $user->canUpdateStage($stage->stage),
-                'can_approve' => $user->canApproveStage($stage->stage),
-            ])->all(),
-        ])->all();
+        $siteStageCards = $sites->map(static function (Site $site) use ($user): array {
+            $lockedKeys = $user->canOverrideGates() ? [] : SiteStage::lockedStageKeys($site);
+
+            return [
+                'site_id' => $site->id,
+                'site_code' => $site->code,
+                'site_name' => $site->name,
+                'project_name' => $site->project_name,
+                'delay_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => $s->is_overdue)->count(),
+                'active_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count(),
+                'stages' => $site->activeStages()->map(static fn (SiteStage $stage): array => [
+                    'stage_id' => $stage->id,
+                    'key' => $stage->stage,
+                    'label' => $stage->label,
+                    'status' => $stage->status,
+                    'progress' => $stage->progress,
+                    'date_label' => $stage->date_label,
+                    'planned_duration_days' => $stage->planned_duration_days,
+                    'started_at' => $stage->started_at?->toDateString(),
+                    'planned_end_date' => $stage->planned_end_date?->toDateString(),
+                    'completed_at' => $stage->completed_at?->toDateString(),
+                    'is_overdue' => $stage->is_overdue,
+                    'delay_days' => $stage->delay_days,
+                    'delay_reason' => $stage->delay_reason,
+                    'delay_acknowledged_at' => $stage->delay_acknowledged_at?->toDateTimeString(),
+                    'can_update' => $user->canUpdateStage($stage->stage),
+                    'can_approve' => $user->canApproveStage($stage->stage),
+                    'sequence_locked' => in_array($stage->stage, $lockedKeys, true)
+                        && in_array($stage->status, ['not_started', 'on_hold'], true),
+                ])->all(),
+            ];
+        })->all();
 
         $allSiteStages = $sites->flatMap(fn (Site $site) => $site->activeStages());
 
@@ -138,7 +144,15 @@ class StageController extends Controller
 
         // Phase gate: forward activation requires all earlier phases complete.
         if (in_array($validated['status'], self::FORWARD_STATUSES, true) && ! $user->canOverrideGates()) {
-            $blocker = $this->gateBlocker($site, $validated['stage']);
+            $currentStatus = $site->stages()->where('stage', $validated['stage'])->value('status') ?? 'not_started';
+
+            // Stage sequence: a stage may not be started while any earlier
+            // configured stage is incomplete. Already-active stages keep
+            // moving so in-flight work is never stranded.
+            $blocker = in_array($currentStatus, ['not_started', 'on_hold'], true)
+                ? $this->sequenceBlocker($site, $validated['stage'])
+                : null;
+            $blocker ??= $this->gateBlocker($site, $validated['stage']);
 
             if ($blocker !== null) {
                 return back()->with('error', $blocker)->withInput($this->stageOldInput($request));
@@ -297,6 +311,27 @@ class StageController extends Controller
      * Statuses that demand the stage's configured deliverables (remarks/file).
      */
     private const REVIEW_STATUSES = ['under_review', 'approved', 'completed'];
+
+    /**
+     * Name the first incomplete stage blocking this stage's start, or null
+     * when every earlier configured stage is completed.
+     */
+    private function sequenceBlocker(Site $site, string $stageKey): ?string
+    {
+        $statuses = $site->stages()->pluck('status', 'stage');
+
+        foreach (SiteStage::configuredStages() as $key => $meta) {
+            if ($key === $stageKey) {
+                return null;
+            }
+
+            if (($statuses[$key] ?? 'not_started') !== 'completed') {
+                return 'Complete "'.$meta['label'].'" before starting this stage.';
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Name the first incomplete stage blocking this stage's phase gate.

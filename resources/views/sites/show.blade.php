@@ -141,6 +141,90 @@
     </div>
 </div>
 
+{{-- Site Manager — primary field manager for this site --}}
+<x-card title="Site Manager" subtitle="Primary manager responsible for day-to-day site operations." class="mb-4">
+    @if($canAssignManager)
+        <form action="{{ route('sites.assign-manager', $site->id) }}" method="post" class="d-flex flex-wrap align-items-end gap-2">
+            @csrf
+            <div class="flex-grow-1" style="min-width: 220px;">
+                <label for="assign_manager_id" class="form-label small text-muted mb-1">Assign Site Manager</label>
+                <select id="assign_manager_id" name="manager_id" class="form-select" data-od-select2>
+                    <option value="">Unassigned</option>
+                    @foreach($siteManagers as $manager)
+                        <option value="{{ $manager->id }}" @selected((int) old('manager_id', $site->manager_id) === $manager->id)>{{ $manager->name }} ({{ $manager->role }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
+                <i class="bi bi-check-lg"></i> Assign
+            </button>
+        </form>
+    @else
+        <p class="mb-0">
+            @if($site->manager_id)
+                <i class="bi bi-person-badge"></i> <strong>{{ $site['manager_name'] }}</strong>
+                <span class="text-muted">· {{ $site->manager?->role ?? 'Site Manager' }}</span>
+            @else
+                <span class="text-muted">No site manager assigned yet.</span>
+            @endif
+        </p>
+    @endif
+    @if($additionalSiteManagers->isNotEmpty())
+        <div class="mt-3">
+            <div class="text-muted small mb-1">Additional managers with site access</div>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach($additionalSiteManagers as $manager)
+                    <span class="od-badge od-badge-neutral d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-person"></i> {{ $manager->name }}
+                    </span>
+                @endforeach
+            </div>
+        </div>
+    @endif
+</x-card>
+
+{{-- Site Team — PMs & Architects assigned to this site --}}
+<x-card title="Site Team" subtitle="{{ $canAssignTeam ? 'Assign Project Managers and Architects to this site.' : 'Personnel assigned to this site.' }}" class="mb-4">
+    @if($canAssignTeam)
+        <form action="{{ route('sites.team', $site->id) }}" method="post">
+            @csrf
+            @php $selectedTeam = old('user_ids', $siteTeam->pluck('id')->all()); @endphp
+            <div class="row g-3">
+                @forelse($teamUsers as $member)
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="form-check border rounded-3 p-3 h-100" style="background-color: var(--od-bg-subtle);">
+                            <input class="form-check-input" type="checkbox" name="user_ids[]" value="{{ $member->id }}" id="site_team_{{ $member->id }}" @checked(in_array($member->id, array_map('intval', (array) $selectedTeam), true))>
+                            <label class="form-check-label w-100" for="site_team_{{ $member->id }}">
+                                <span class="fw-semibold d-block">{{ $member->name }}</span>
+                                <span class="text-muted small">{{ $member->role }}</span>
+                            </label>
+                        </div>
+                    </div>
+                @empty
+                    <div class="col-12">
+                        <x-empty-state icon="bi-people" title="No assignable users" description="Create Architect or Project Manager accounts under Users & Site Access first." />
+                    </div>
+                @endforelse
+            </div>
+            <div class="d-flex justify-content-end mt-3">
+                <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
+                    <i class="bi bi-check-lg"></i> Save Team
+                </button>
+            </div>
+        </form>
+    @else
+        <div class="d-flex flex-wrap gap-2">
+            @forelse($siteTeam as $member)
+                <span class="od-badge od-badge-neutral d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-person-badge"></i> {{ $member->name }} <span class="text-muted">· {{ $member->role }}</span>
+                </span>
+            @empty
+                <span class="text-muted small">No team members assigned to this site yet.</span>
+            @endforelse
+        </div>
+    @endif
+</x-card>
+
 {{-- Stage Schedule with Durations --}}
 <x-card title="Stage Schedule & Duration Tracking" subtitle="Planned vs. actual stage timelines with delay alerts" class="mb-4">
     <div class="table-responsive">

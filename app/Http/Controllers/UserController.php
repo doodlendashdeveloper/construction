@@ -9,6 +9,7 @@ use App\Support\MediaStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -206,6 +207,62 @@ class UserController extends Controller
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Sign in as another user (admin only) so their exact view and
+     * permissions can be reviewed. The original admin id is kept in the
+     * session so they can return with one click.
+     */
+    public function impersonate(Request $request, int $id): RedirectResponse
+    {
+        $admin = $request->user();
+        abort_unless($admin->isAdministrator(), 403);
+
+        if ($admin->id === $id) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'You are already signed in as this account.');
+        }
+
+        $target = User::findOrFail($id);
+
+        if ($target->status === 'suspended') {
+            return redirect()
+                ->route('users.index')
+                ->with('error', "Cannot sign in as {$target->name} — the account is suspended.");
+        }
+
+        $request->session()->put('impersonator_id', $request->session()->get('impersonator_id', $admin->id));
+        $request->session()->put('impersonator_name', $request->session()->get('impersonator_name', $admin->name));
+
+        Auth::login($target);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('dashboard')
+            ->with('success', "You are now viewing the system as {$target->name} ({$target->role}). Use “Return to {$admin->name}” to switch back.");
+    }
+
+    /**
+     * Return to the administrator account that started impersonating.
+     */
+    public function leaveImpersonation(Request $request): RedirectResponse
+    {
+        $impersonatorId = $request->session()->pull('impersonator_id');
+        $request->session()->pull('impersonator_name');
+        $admin = $impersonatorId ? User::find($impersonatorId) : null;
+
+        if (! $admin) {
+            return redirect()->route('dashboard');
+        }
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('users.index')
+            ->with('success', "You are back in your administrator account ({$admin->name}).");
     }
 
     /**

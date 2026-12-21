@@ -132,14 +132,14 @@ test('hod sees all sites and approvals but not admin modules', function (): void
         ->assertForbidden();
 });
 
-test('project manager is isolated to assigned projects', function (): void {
+test('project manager is isolated to assigned sites', function (): void {
     $pm = User::factory()->create([
         'name' => 'Test PM',
         'email' => 'pm.test@odconstruction.local',
         'role' => 'Project Manager',
         'status' => 'active',
     ]);
-    $pm->projects()->sync([1]);
+    $pm->authorizedSites()->sync([1]);
 
     $this->actingAs($pm)
         ->get('/projects')
@@ -167,7 +167,7 @@ test('project manager approves operational records for any site', function (): v
         'role' => 'Project Manager',
         'status' => 'active',
     ]);
-    $pm->projects()->sync([1]);
+    $pm->authorizedSites()->sync([1]);
 
     $request = SiteRequest::create([
         'site_id' => 1,
@@ -421,6 +421,30 @@ test('project manager runs construction stage and approves completion', function
     $pm = roleUser('asma.noor@odconstruction.local'); // seeded PM assigned to projects 1 & 2
     $this->actingAs($pm);
 
+    // Stages must start in sequence — finishing is locked while earlier
+    // construction stages (mep_services, civil_flooring) are incomplete.
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'in_progress',
+        'progress' => 50,
+    ])->assertSessionHas('error');
+
+    // Complete the remaining construction stages in lifecycle order.
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'mep_services',
+        'status' => 'completed',
+        'progress' => 100,
+    ])->assertRedirect(route('stages.index'));
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'civil_flooring',
+        'status' => 'completed',
+        'progress' => 100,
+    ])->assertRedirect(route('stages.index'));
+
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => 'finishing',
@@ -460,7 +484,7 @@ test('site manager can submit a daily log', function (): void {
     $this->assertDatabaseHas('daily_logs', ['title' => 'Slab pour day 3', 'user_id' => $sm->id]);
 });
 
-test('project team sync assigns and removes architects and pms only', function (): void {
+test('site team sync assigns and removes architects and pms only', function (): void {
     $director = roleUser('sana.iqbal@odconstruction.local');
     $architect = roleUser('usman.t@odconstruction.local');
     $pm = roleUser('asma.noor@odconstruction.local');
@@ -471,49 +495,54 @@ test('project team sync assigns and removes architects and pms only', function (
         'status' => 'active',
     ]);
 
-    $project = Project::findOrFail(3); // project 3 has no seeded team members
+    $site = Site::findOrFail(3); // site 3 has no seeded team members
 
     // Director assigns architect + PM; SM id is ignored (not a team role)
     $this->actingAs($director)
-        ->post(route('projects.team', $project->id), [
+        ->post(route('sites.team', $site->id), [
             'user_ids' => [$architect->id, $pm->id, $sm->id],
         ])
-        ->assertRedirect(route('projects.show', $project->id));
+        ->assertRedirect(route('sites.show', $site->id));
 
-    expect($project->assignees()->where('users.id', $architect->id)->exists())->toBeTrue()
-        ->and($project->assignees()->where('users.id', $pm->id)->exists())->toBeTrue()
-        ->and($project->assignees()->where('users.id', $sm->id)->exists())->toBeFalse();
+    expect($site->assignees()->where('users.id', $architect->id)->exists())->toBeTrue()
+        ->and($site->assignees()->where('users.id', $pm->id)->exists())->toBeTrue()
+        ->and($site->assignees()->where('users.id', $sm->id)->exists())->toBeFalse();
 
     // Removing the PM detaches only team-role rows
     $this->actingAs($director)
-        ->post(route('projects.team', $project->id), [
+        ->post(route('sites.team', $site->id), [
             'user_ids' => [$architect->id],
         ])
-        ->assertRedirect(route('projects.show', $project->id));
+        ->assertRedirect(route('sites.show', $site->id));
 
-    expect($project->assignees()->where('users.id', $pm->id)->exists())->toBeFalse()
-        ->and($project->assignees()->where('users.id', $architect->id)->exists())->toBeTrue();
+    expect($site->assignees()->where('users.id', $pm->id)->exists())->toBeFalse()
+        ->and($site->assignees()->where('users.id', $architect->id)->exists())->toBeTrue();
 });
 
-test('project team membership grants architect project and site visibility', function (): void {
+test('site team membership grants architect site and project visibility', function (): void {
     $director = roleUser('sana.iqbal@odconstruction.local');
     $architect = roleUser('usman.t@odconstruction.local');
-    $project = Project::findOrFail(3); // not assigned to the architect
-    $site = $project->sites()->firstOrFail();
+    $site = Site::findOrFail(3); // not assigned to the architect
+    $project = $site->project;
 
-    // Before team assignment the project page is forbidden
+    // Before team assignment the site and its project are forbidden
+    $this->actingAs($architect)->get(route('sites.show', $site->id))->assertForbidden();
     $this->actingAs($architect)->get(route('projects.show', $project->id))->assertForbidden();
 
-    // Director assigns the architect to the project team
+    // Director assigns the architect to the site team
     $this->actingAs($director)
-        ->post(route('projects.team', $project->id), ['user_ids' => [$architect->id]])
-        ->assertRedirect(route('projects.show', $project->id));
+        ->post(route('sites.team', $site->id), ['user_ids' => [$architect->id]])
+        ->assertRedirect(route('sites.show', $site->id));
 
-    // Architect now sees the project and every site inside it
+    // Architect now sees the site and its parent project — but only this site
     $this->actingAs($architect)
-        ->get(route('projects.show', $project->id))
+        ->get(route('sites.show', $site->id))
         ->assertOk()
         ->assertSee($site->name);
+
+    $this->actingAs($architect)
+        ->get(route('projects.show', $project->id))
+        ->assertOk();
 
     expect($architect->fresh()->canAccessSite($site->id))->toBeTrue()
         ->and($architect->fresh()->visibleSites()->modelKeys())->toContain($site->id);
@@ -582,4 +611,92 @@ test('site manager assignment is blocked outside project access and for field ro
             'manager_id' => $sm->id,
         ])
         ->assertForbidden();
+});
+
+test('site manager can be assigned from the site page', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+    $site = Site::findOrFail(1);
+
+    $this->actingAs($pm)
+        ->post(route('sites.assign-manager', $site->id), [
+            'manager_id' => $sm->id,
+        ])
+        ->assertRedirect(route('sites.show', $site->id));
+
+    expect($site->fresh()->manager_id)->toBe($sm->id)
+        ->and($site->assignees()->where('users.id', $sm->id)->exists())->toBeTrue();
+
+    // Field roles cannot assign managers.
+    $this->actingAs($sm)
+        ->post(route('sites.assign-manager', $site->id), [
+            'manager_id' => $sm->id,
+        ])
+        ->assertForbidden();
+
+    // Non-manager roles are rejected by validation.
+    $architect = roleUser('usman.t@odconstruction.local');
+    $this->actingAs($pm)
+        ->post(route('sites.assign-manager', $site->id), [
+            'manager_id' => $architect->id,
+        ])
+        ->assertSessionHasErrors('manager_id');
+});
+
+test('hod and director can verify daily logs while site manager cannot', function (): void {
+    $logs = DailyLog::where('status', 'submitted')->limit(2)->get();
+
+    foreach ([['farhan.ali@odconstruction.local', $logs[0]], ['sana.iqbal@odconstruction.local', $logs[1]]] as [$email, $log]) {
+        $this->actingAs(roleUser($email))
+            ->post(route('daily-logs.verify', $log->id), ['review_remarks' => 'Verified on site.'])
+            ->assertRedirect(route('daily-logs.show', $log->id));
+
+        expect($log->fresh()->status)->toBe('verified');
+    }
+
+    // Site Managers submit logs but cannot verify them.
+    $this->actingAs(roleUser('tariq.m@odconstruction.local'))
+        ->post(route('daily-logs.verify', $logs[0]->id))
+        ->assertForbidden();
+});
+
+test('admin can impersonate a user and return to their account', function (): void {
+    $admin = roleUser('admin@mail.com');
+    $sm = roleUser('tariq.m@odconstruction.local');
+
+    $this->actingAs($admin)
+        ->post(route('users.impersonate', $sm->id))
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($sm);
+    expect(session('impersonator_id'))->toBe($admin->id);
+    expect(session('impersonator_name'))->toBe($admin->name);
+
+    $this->post(route('impersonation.leave'))
+        ->assertRedirect(route('users.index'));
+
+    $this->assertAuthenticatedAs($admin);
+    expect(session('impersonator_id'))->toBeNull();
+});
+
+test('impersonation is blocked for non-admin roles and suspended targets', function (): void {
+    $hod = roleUser('farhan.ali@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+
+    // HOD has user-management visibility but cannot impersonate.
+    $this->actingAs($hod)
+        ->post(route('users.impersonate', $sm->id))
+        ->assertForbidden();
+
+    $this->assertAuthenticatedAs($hod);
+
+    // Admin cannot impersonate a suspended account.
+    $admin = roleUser('admin@mail.com');
+    $sm->update(['status' => 'suspended']);
+
+    $this->actingAs($admin)
+        ->post(route('users.impersonate', $sm->id))
+        ->assertRedirect(route('users.index'));
+
+    $this->assertAuthenticatedAs($admin);
 });

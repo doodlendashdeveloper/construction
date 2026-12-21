@@ -47,7 +47,6 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/{id}', [ProjectController::class, 'destroy'])->whereNumber('id')->name('destroy');
         Route::post('/{id}/sites', [ProjectController::class, 'storeSite'])->whereNumber('id')->name('sites.store');
         Route::post('/{id}/sites/{siteId}/assign-manager', [ProjectController::class, 'assignSiteManager'])->whereNumber('id')->whereNumber('siteId')->name('sites.assign-manager');
-        Route::post('/{id}/team', [ProjectController::class, 'syncTeam'])->whereNumber('id')->name('team');
     });
 
     Route::prefix('sites')->name('sites.')->middleware('module.access')->group(function (): void {
@@ -55,6 +54,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{id}', [SiteController::class, 'show'])->whereNumber('id')->name('show');
         Route::get('/{id}/edit', [SiteController::class, 'edit'])->whereNumber('id')->name('edit');
         Route::put('/{id}', [SiteController::class, 'update'])->whereNumber('id')->name('update');
+        Route::post('/{id}/team', [SiteController::class, 'syncTeam'])->whereNumber('id')->name('team');
+        Route::post('/{id}/assign-manager', [SiteController::class, 'assignManager'])->whereNumber('id')->name('assign-manager');
     });
 
     Route::prefix('daily-logs')->name('daily-logs.')->middleware('module.access')->group(function (): void {
@@ -166,7 +167,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{id}/edit', [UserController::class, 'edit'])->whereNumber('id')->name('edit');
         Route::put('/{id}', [UserController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [UserController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::post('/{id}/impersonate', [UserController::class, 'impersonate'])->whereNumber('id')->name('impersonate');
     });
+
+    Route::post('/impersonation/leave', [UserController::class, 'leaveImpersonation'])->name('impersonation.leave');
 
     Route::prefix('roles')->name('roles.')->middleware('module.access')->group(function (): void {
         Route::get('/', [RoleController::class, 'index'])->name('index');

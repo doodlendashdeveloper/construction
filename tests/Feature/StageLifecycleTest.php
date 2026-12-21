@@ -38,6 +38,10 @@ test('phase gate blocks construction stages until earlier phases complete', func
     $pm = lifecycleUser('asma.noor@odconstruction.local');
     $this->actingAs($pm);
 
+    // Complete the construction predecessors so only the phase gate varies.
+    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring'])
+        ->update(['status' => 'completed', 'progress' => 100]);
+
     // Re-open BOQ so the Cost Planning gate is no longer satisfied.
     SiteStage::where('site_id', 1)->where('stage', 'boq')
         ->update(['status' => 'in_progress', 'progress' => 60]);
@@ -62,6 +66,47 @@ test('phase gate blocks construction stages until earlier phases complete', func
         'stage' => 'finishing',
         'status' => 'in_progress',
         'progress' => 10,
+    ])->assertRedirect(route('stages.index'));
+});
+
+test('stages cannot start until every earlier stage is completed', function (): void {
+    $pm = lifecycleUser('asma.noor@odconstruction.local');
+    $this->actingAs($pm);
+
+    // finishing is last in the lifecycle; mep_services and civil_flooring
+    // are still incomplete on seeded site 1, so it cannot start.
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'in_progress',
+        'progress' => 10,
+    ])->assertSessionHas('error');
+
+    expect(SiteStage::where('site_id', 1)->where('stage', 'finishing')->value('status'))
+        ->toBe('not_started');
+
+    // Complete the remaining construction stages, then finishing may start.
+    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring'])
+        ->update(['status' => 'completed', 'progress' => 100]);
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'in_progress',
+        'progress' => 10,
+    ])->assertRedirect(route('stages.index'));
+
+    // An already-active stage keeps moving: civil_flooring is left
+    // incomplete, but finishing is in progress so the sequence does not
+    // apply and earlier phases are still complete for the phase gate.
+    SiteStage::where('site_id', 1)->where('stage', 'civil_flooring')
+        ->update(['status' => 'in_progress', 'progress' => 80]);
+
+    $this->post(route('stages.update'), [
+        'site_id' => 1,
+        'stage' => 'finishing',
+        'status' => 'under_review',
+        'progress' => 80,
     ])->assertRedirect(route('stages.index'));
 });
 

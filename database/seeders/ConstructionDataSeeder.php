@@ -179,20 +179,18 @@ class ConstructionDataSeeder extends Seeder
         $director->projects()->sync(collect($projects)->pluck('id'));
         $director->authorizedSites()->sync(collect($sites)->pluck('id'));
 
-        // Architect: assigned to project 1 and its design-stage sites.
-        $architect->projects()->sync([$projects[0]->id]);
+        // Architect: site team on project 1's design-stage sites.
         $architect->authorizedSites()->sync([$sites[0]->id, $sites[4]->id]);
 
-        // PM: assigned to projects 1 and 2 (all their sites visible).
-        $pm->projects()->sync([$projects[0]->id, $projects[1]->id]);
+        // PM: site team across every site of projects 1 and 2.
+        $pm->authorizedSites()->sync(
+            Site::whereIn('project_id', [$projects[0]->id, $projects[1]->id])->pluck('id')
+        );
 
-        $tariq->projects()->sync([$projects[0]->id]);
         $tariq->authorizedSites()->sync([$sites[0]->id, $sites[4]->id]);
 
-        $bilal->projects()->sync([$projects[1]->id]);
         $bilal->authorizedSites()->sync([$sites[1]->id, $sites[6]->id]);
 
-        $imran->projects()->sync([$projects[0]->id]);
         $imran->authorizedSites()->sync([$sites[0]->id]);
     }
 

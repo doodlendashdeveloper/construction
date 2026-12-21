@@ -27,6 +27,7 @@ class Demand extends Model
         'created_by_user_id',
         'approved_by_user_id',
         'approved_at',
+        'review_remarks',
     ];
 
     /**

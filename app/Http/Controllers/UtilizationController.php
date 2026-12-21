@@ -217,15 +217,57 @@ class UtilizationController extends Controller
     }
 
     /**
+     * Approve or reject a pending utilization with reviewer remarks.
+     */
+    public function review(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->canApproveOperationally(), 403);
+
+        $utilization = Utilization::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $utilization->site_id), 403);
+
+        $validator = Validator::make($request->all(), [
+            'decision' => ['required', 'string', 'in:approved,rejected'],
+            'review_remarks' => ['required', 'string', 'max:2000'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+
+        if ($utilization->user_id === $request->user()->id) {
+            return back()->with('error', 'You cannot review a utilization you submitted yourself.');
+        }
+
+        if ($utilization->status !== 'pending') {
+            return back()->with('error', 'This utilization has already been reviewed.');
+        }
+
+        try {
+            $utilization->update([
+                'status' => $validated['decision'],
+                'approved_by_user_id' => $request->user()->id,
+                'approved_at' => now(),
+                'review_remarks' => $validated['review_remarks'],
+            ]);
+
+            return redirect()
+                ->route('utilizations.show', $utilization->id)
+                ->with('success', "Utilization {$utilization->code} {$validated['decision']} successfully.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    /**
      * Delete a utilization and its line items.
      */
     public function destroy(Request $request, int $id): RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
-
-        if ($request->user()->isSiteManager()) {
-            return back()->with('error', 'Site Managers cannot delete utilizations.');
-        }
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         $utilization = Utilization::findOrFail($id);
 

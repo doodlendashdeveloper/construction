@@ -93,7 +93,7 @@
         </div>
 
         <div class="col-12 col-lg-4">
-            <x-card title="Role, Status &amp; Permissions" class="mb-3">
+            <x-card title="Role &amp; Status" class="mb-3">
                 <div class="mb-3">
                     <label for="edit_role" class="form-label required">User's Role</label>
                     <select id="edit_role" name="role" class="form-select @error('role') is-invalid @enderror" required>
@@ -114,23 +114,6 @@
                     </select>
                 </div>
 
-                <div class="border-top pt-3">
-                    <div class="fw-semibold small mb-2">Edit &amp; Delete Permissions</div>
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="edit_perm_edit" name="edit_permission" @checked(!empty($user['edit_permission']))>
-                                <label class="form-check-label small" for="edit_perm_edit">Allow Edit</label>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="edit_perm_delete" name="delete_permission" @checked(!empty($user['delete_permission']))>
-                                <label class="form-check-label small" for="edit_perm_delete">Allow Delete</label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </x-card>
 
             <x-card title="Assign Projects &amp; Sites" subtitle="Select multiple projects and authorized sites." class="mb-3" data-cascade-assignment>

@@ -144,41 +144,60 @@
 {{-- Site Manager — primary field manager for this site --}}
 <x-card title="Site Manager" subtitle="Primary manager responsible for day-to-day site operations." class="mb-4">
     @if($canAssignManager)
-        <form action="{{ route('sites.assign-manager', $site->id) }}" method="post" class="d-flex flex-wrap align-items-end gap-2">
+        @php $selectedAdditional = array_map('intval', (array) old('additional_manager_ids', $additionalSiteManagers->pluck('id')->all())); @endphp
+        <form action="{{ route('sites.assign-manager', $site->id) }}" method="post">
             @csrf
-            <div class="flex-grow-1" style="min-width: 220px;">
-                <label for="assign_manager_id" class="form-label small text-muted mb-1">Assign Site Manager</label>
+            <div class="mb-3">
+                <label for="assign_manager_id" class="form-label">Primary Site Manager</label>
                 <select id="assign_manager_id" name="manager_id" class="form-select" data-od-select2>
                     <option value="">Unassigned</option>
                     @foreach($siteManagers as $manager)
-                        <option value="{{ $manager->id }}" @selected((int) old('manager_id', $site->manager_id) === $manager->id)>{{ $manager->name }} ({{ $manager->role }})</option>
+                        <option value="{{ $manager->id }}" @selected((int) old('manager_id', $site->manager_id) === $manager->id)>{{ $manager->name }}</option>
                     @endforeach
                 </select>
+                <div class="form-text">The primary manager is this site's main point of contact.</div>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
-                <i class="bi bi-check-lg"></i> Assign
-            </button>
+            <div class="mb-3">
+                <div class="fw-semibold small mb-1">Additional Managers</div>
+                <div class="text-muted mb-2" style="font-size: 0.78rem;">Checked managers also get full access to this site's operational modules.</div>
+                <div class="row g-3">
+                    @forelse($siteManagers as $manager)
+                        <div class="col-12 col-md-6 col-xl-4">
+                            <div class="form-check border rounded-3 p-3 h-100" style="background-color: var(--od-bg-subtle);">
+                                <input class="form-check-input" type="checkbox" name="additional_manager_ids[]" value="{{ $manager->id }}" id="addl_mgr_{{ $manager->id }}" @checked(in_array($manager->id, $selectedAdditional, true))>
+                                <label class="form-check-label w-100" for="addl_mgr_{{ $manager->id }}">
+                                    <span class="fw-semibold d-block">{{ $manager->name }}</span>
+                                    <span class="text-muted small">Site Manager</span>
+                                </label>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="col-12">
+                            <x-empty-state icon="bi-person-badge" title="No site managers" description="Create Site Manager accounts under Users &amp; Site Access first." />
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Saving...">
+                    <i class="bi bi-check-lg"></i> Save Managers
+                </button>
+            </div>
         </form>
     @else
-        <p class="mb-0">
+        <div class="d-flex flex-wrap gap-2">
             @if($site->manager_id)
-                <i class="bi bi-person-badge"></i> <strong>{{ $site['manager_name'] }}</strong>
-                <span class="text-muted">· {{ $site->manager?->role ?? 'Site Manager' }}</span>
+                <span class="od-badge od-badge-primary d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-person-badge"></i> {{ $site['manager_name'] }} <span class="text-muted">· Primary</span>
+                </span>
             @else
-                <span class="text-muted">No site manager assigned yet.</span>
+                <span class="text-muted small">No site manager assigned yet.</span>
             @endif
-        </p>
-    @endif
-    @if($additionalSiteManagers->isNotEmpty())
-        <div class="mt-3">
-            <div class="text-muted small mb-1">Additional managers with site access</div>
-            <div class="d-flex flex-wrap gap-2">
-                @foreach($additionalSiteManagers as $manager)
-                    <span class="od-badge od-badge-neutral d-inline-flex align-items-center gap-1">
-                        <i class="bi bi-person"></i> {{ $manager->name }}
-                    </span>
-                @endforeach
-            </div>
+            @foreach($additionalSiteManagers as $manager)
+                <span class="od-badge od-badge-neutral d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-person"></i> {{ $manager->name }}
+                </span>
+            @endforeach
         </div>
     @endif
 </x-card>

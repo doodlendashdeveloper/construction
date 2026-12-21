@@ -105,7 +105,7 @@ class SiteController extends Controller
             'teamUsers' => SiteTeam::users(),
             'canAssignTeam' => $request->user()->canAssignTeam(),
             'canAssignManager' => $request->user()->canManageProjects(),
-            'siteManagers' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
+            'siteManagers' => User::where('role', 'Site Manager')->orderBy('name')->get(['id', 'name', 'role']),
             'additionalSiteManagers' => $site->assignees
                 ->where('role', 'Site Manager')
                 ->where('id', '!=', $site->manager_id)
@@ -153,8 +153,8 @@ class SiteController extends Controller
             'name' => ['required', 'string', 'max:190'],
             'location' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:100'],
-            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['Site Manager', 'Administrator'])],
-            'supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['Site Manager', 'Administrator'])],
+            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
+            'supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'start_date' => ['nullable', 'date'],
             'status' => ['required', 'string', Rule::in(Setting::list('sites.statuses'))],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -215,7 +215,9 @@ class SiteController extends Controller
         $site = Site::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['Site Manager', 'Administrator'])],
+            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
+            'additional_manager_ids' => ['nullable', 'array'],
+            'additional_manager_ids.*' => ['integer', 'exists:users,id'],
         ]);
 
         if ($validator->fails()) {
@@ -223,13 +225,26 @@ class SiteController extends Controller
         }
 
         try {
-            $managerId = $validator->validated()['manager_id'] ?? null;
+            $validated = $validator->validated();
+            $managerId = $validated['manager_id'] ?? null;
 
             $site->update(['manager_id' => $managerId]);
 
+            // Site Managers with access = primary manager + additional
+            // assignees, all held on the user_sites pivot.
+            $smAccessIds = User::whereIn('id', $validated['additional_manager_ids'] ?? [])
+                ->where('role', 'Site Manager')
+                ->pluck('id');
+
             if ($managerId !== null) {
-                $site->assignees()->syncWithoutDetaching([$managerId]);
+                $smAccessIds->push($managerId);
             }
+            $smAccessIds = $smAccessIds->unique()->values();
+
+            $currentSmIds = $site->assignees()->where('role', 'Site Manager')->pluck('users.id');
+
+            $site->assignees()->detach($currentSmIds->diff($smAccessIds)->all());
+            $site->assignees()->syncWithoutDetaching($smAccessIds->all());
 
             return redirect()
                 ->route('sites.show', $site->id)

@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\DailyLog;
+use App\Models\Demand;
 use App\Models\MediaAttachment;
 use App\Models\Project;
 use App\Models\Site;
 use App\Models\SiteRequest;
 use App\Models\User;
+use App\Models\Utilization;
 use Database\Seeders\AdminUserSeeder;
 use Database\Seeders\ConstructionDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -627,6 +629,32 @@ test('site manager can be assigned from the site page', function (): void {
     expect($site->fresh()->manager_id)->toBe($sm->id)
         ->and($site->assignees()->where('users.id', $sm->id)->exists())->toBeTrue();
 
+    // Additional Site Managers get site access via the pivot; non-SM
+    // roles in the list are ignored.
+    $bilal = roleUser('bilal.q@odconstruction.local');
+    $nonSm = User::factory()->create(['role' => 'HOD', 'email' => 'extra.hod@odconstruction.local']);
+
+    $this->actingAs($pm)
+        ->post(route('sites.assign-manager', $site->id), [
+            'manager_id' => $sm->id,
+            'additional_manager_ids' => [$bilal->id, $nonSm->id],
+        ])
+        ->assertRedirect(route('sites.show', $site->id));
+
+    expect($site->assignees()->where('users.id', $bilal->id)->exists())->toBeTrue()
+        ->and($site->assignees()->where('users.id', $nonSm->id)->exists())->toBeFalse();
+
+    // Unchecking an additional manager removes their site access.
+    $this->actingAs($pm)
+        ->post(route('sites.assign-manager', $site->id), [
+            'manager_id' => $sm->id,
+            'additional_manager_ids' => [],
+        ])
+        ->assertRedirect(route('sites.show', $site->id));
+
+    expect($site->assignees()->where('users.id', $bilal->id)->exists())->toBeFalse()
+        ->and($site->fresh()->manager_id)->toBe($sm->id);
+
     // Field roles cannot assign managers.
     $this->actingAs($sm)
         ->post(route('sites.assign-manager', $site->id), [
@@ -641,6 +669,125 @@ test('site manager can be assigned from the site page', function (): void {
             'manager_id' => $architect->id,
         ])
         ->assertSessionHasErrors('manager_id');
+});
+
+test('project manager can open demand edit for accessible sites', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $demand = Demand::where('site_id', 1)->firstOrFail();
+
+    $this->actingAs($pm)
+        ->get(route('demands.edit', $demand->id))
+        ->assertOk();
+
+    $this->actingAs($pm)
+        ->get(route('demands.index'))
+        ->assertOk()
+        ->assertSee('Edit Demand');
+});
+
+test('project manager approves and rejects demands from the detail page', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+
+    $demand = Demand::create([
+        'code' => 'DEM-REV-01',
+        'project_id' => 1,
+        'site_id' => 1,
+        'date' => '2026-12-20',
+        'amount' => 50000,
+        'status' => 'pending',
+        'created_by_user_id' => $sm->id,
+    ]);
+
+    // Partial approval via the review panel.
+    $this->actingAs($pm)
+        ->post(route('demands.review', $demand->id), [
+            'decision' => 'approved',
+            'review_remarks' => 'Rates verified on site.',
+            'approved_amount' => 40000,
+        ])
+        ->assertRedirect(route('demands.show', $demand->id));
+
+    $demand->refresh();
+    expect($demand->status)->toBe('approved')
+        ->and((float) $demand->approved_amount)->toBe(40000.0)
+        ->and($demand->approved_by_user_id)->toBe($pm->id)
+        ->and($demand->review_remarks)->toBe('Rates verified on site.');
+
+    // Rejection path.
+    $rejected = Demand::create([
+        'code' => 'DEM-REV-02',
+        'project_id' => 1,
+        'site_id' => 1,
+        'date' => '2026-12-20',
+        'amount' => 20000,
+        'status' => 'pending',
+        'created_by_user_id' => $sm->id,
+    ]);
+
+    $this->actingAs($pm)
+        ->post(route('demands.review', $rejected->id), [
+            'decision' => 'rejected',
+            'review_remarks' => 'Duplicate of DEM-REV-01.',
+        ])
+        ->assertRedirect(route('demands.show', $rejected->id));
+
+    expect($rejected->fresh()->status)->toBe('rejected')
+        ->and($rejected->fresh()->review_remarks)->toBe('Duplicate of DEM-REV-01.');
+
+    // A PM cannot review a demand they submitted themselves.
+    $own = Demand::create([
+        'code' => 'DEM-REV-03',
+        'project_id' => 1,
+        'site_id' => 1,
+        'date' => '2026-12-20',
+        'amount' => 10000,
+        'status' => 'pending',
+        'created_by_user_id' => $pm->id,
+    ]);
+
+    $this->actingAs($pm)
+        ->post(route('demands.review', $own->id), [
+            'decision' => 'approved',
+            'review_remarks' => 'Self review attempt.',
+        ])
+        ->assertSessionHas('error');
+
+    // Site Managers cannot review demands at all.
+    $this->actingAs($sm)
+        ->post(route('demands.review', $rejected->id), [
+            'decision' => 'approved',
+            'review_remarks' => 'SM review attempt.',
+        ])
+        ->assertForbidden();
+});
+
+test('project manager approves a pending utilization', function (): void {
+    $pm = roleUser('asma.noor@odconstruction.local');
+    $sm = roleUser('tariq.m@odconstruction.local');
+
+    $utilization = Utilization::create([
+        'code' => 'UTL-REV-01',
+        'demand_id' => Demand::where('site_id', 1)->firstOrFail()->id,
+        'project_id' => 1,
+        'site_id' => 1,
+        'user_id' => $sm->id,
+        'total_amount' => 10000,
+        'date' => '2026-12-20',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($pm)
+        ->post(route('utilizations.review', $utilization->id), [
+            'decision' => 'approved',
+            'review_remarks' => 'Delivery challan verified.',
+        ])
+        ->assertRedirect(route('utilizations.show', $utilization->id));
+
+    $utilization->refresh();
+    expect($utilization->status)->toBe('approved')
+        ->and($utilization->approved_by_user_id)->toBe($pm->id)
+        ->and($utilization->review_remarks)->toBe('Delivery challan verified.');
 });
 
 test('hod and director can verify daily logs while site manager cannot', function (): void {

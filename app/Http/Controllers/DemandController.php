@@ -275,15 +275,63 @@ class DemandController extends Controller
     }
 
     /**
+     * Approve or reject a pending demand with reviewer remarks.
+     */
+    public function review(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->canApproveOperationally(), 403);
+
+        $demand = Demand::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $demand->site_id), 403);
+
+        $validator = Validator::make($request->all(), [
+            'decision' => ['required', 'string', 'in:approved,rejected'],
+            'review_remarks' => ['required', 'string', 'max:2000'],
+            'approved_amount' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+
+        if ($demand->created_by_user_id === $request->user()->id) {
+            return back()->with('error', 'You cannot review a demand you submitted yourself.');
+        }
+
+        if ($demand->status !== 'pending') {
+            return back()->with('error', 'This demand has already been reviewed.');
+        }
+
+        try {
+            $approved = $validated['decision'] === 'approved';
+
+            $demand->update([
+                'status' => $validated['decision'],
+                'approved_amount' => $approved
+                    ? ($validated['approved_amount'] ?? $demand->amount)
+                    : $demand->approved_amount,
+                'approved_by_user_id' => $request->user()->id,
+                'approved_at' => now(),
+                'review_remarks' => $validated['review_remarks'],
+            ]);
+
+            return redirect()
+                ->route('demands.show', $demand->id)
+                ->with('success', "Demand {$demand->code} {$validated['decision']} successfully.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    /**
      * Delete a demand and its line items.
      */
     public function destroy(Request $request, int $id): RedirectResponse
     {
-        abort_unless($request->user()->canSubmitOperational(), 403);
-
-        if ($request->user()->isSiteManager()) {
-            return back()->with('error', 'Site Managers cannot delete demands.');
-        }
+        abort_unless($request->user()->canApproveOperationally(), 403);
 
         $demand = Demand::with('utilizations')->findOrFail($id);
 

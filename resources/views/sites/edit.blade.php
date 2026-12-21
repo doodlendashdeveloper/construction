@@ -84,7 +84,7 @@
                         <label for="site_manager" class="form-label">Site Manager</label>
                         <select id="site_manager" name="manager_id" class="form-select" data-od-select2>
                             <option value="">Unassigned</option>
-                            @foreach($users->where('role', 'Site Manager')->merge($users->where('role', 'Administrator')) as $user)
+                            @foreach($users->where('role', 'Site Manager') as $user)
                                 <option value="{{ $user->id }}" @selected((int) old('manager_id', $site->manager_id) === $user->id)>{{ $user->name }} ({{ $user->role }})</option>
                             @endforeach
                         </select>
@@ -93,7 +93,7 @@
                         <label for="site_supervisor" class="form-label">Site Supervisor</label>
                         <select id="site_supervisor" name="supervisor_id" class="form-select" data-od-select2>
                             <option value="">Unassigned</option>
-                            @foreach($users->whereIn('role', ['Site Manager', 'Administrator']) as $user)
+                            @foreach($users->where('role', 'Site Manager') as $user)
                                 <option value="{{ $user->id }}" @selected((int) old('supervisor_id', $site->supervisor_id) === $user->id)>{{ $user->name }} ({{ $user->role }})</option>
                             @endforeach
                         </select>

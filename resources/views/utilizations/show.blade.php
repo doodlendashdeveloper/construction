@@ -13,7 +13,7 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$utilization['status']" />
-        @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+        @if(auth()->user()->canApproveOperationally())
             <a href="{{ route('utilizations.edit', $utilization['id']) }}" class="btn btn-light border">
                 <i class="bi bi-pencil"></i> Edit
             </a>
@@ -78,12 +78,48 @@
                 <dt class="col-5 text-muted">Submitted By</dt>
                 <dd class="col-7 mb-0">{{ $utilization['submitted_by'] }}</dd>
 
-                <dt class="col-5 text-muted">Approved By</dt>
+                <dt class="col-5 text-muted">Reviewed By</dt>
                 <dd class="col-7 mb-0">{{ $utilization['approved_by'] ?? 'Pending Review' }}</dd>
 
                 <dt class="col-5 text-muted">Notes</dt>
                 <dd class="col-7 text-secondary mb-0">{{ $utilization['description'] }}</dd>
+
+                @if(!empty($utilization->review_remarks))
+                    <dt class="col-5 text-muted">Review Remarks</dt>
+                    <dd class="col-7 text-secondary mb-0">{{ $utilization->review_remarks }}</dd>
+                @endif
             </dl>
+
+            @php
+                $canReviewUtilization = $utilization->status === 'pending'
+                    && auth()->user()->canApproveOperationally()
+                    && auth()->user()->canAccessSite((int) $utilization->site_id);
+            @endphp
+
+            @if($canReviewUtilization && auth()->id() !== $utilization->user_id)
+                <form action="{{ route('utilizations.review', $utilization->id) }}" method="post" data-loading-form class="mt-3 pt-3 border-top">
+                    @csrf
+                    <input type="hidden" name="decision" value="">
+                    <div class="mb-3">
+                        <label for="utilization_review_remarks" class="form-label required small">Review Remarks</label>
+                        <textarea id="utilization_review_remarks" name="review_remarks" rows="3" class="form-control" maxlength="2000" placeholder="Enter mandatory review remarks..." required>{{ old('review_remarks') }}</textarea>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success btn-sm"
+                            onclick="this.form.querySelector('input[name=decision]').value='approved'"
+                            data-confirm="Approve this utilization?" data-confirm-title="Approve Utilization" data-confirm-label="Approve" data-confirm-tone="success">
+                            <i class="bi bi-check-lg"></i> Approve Utilization
+                        </button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm"
+                            onclick="this.form.querySelector('input[name=decision]').value='rejected'"
+                            data-confirm="Reject this utilization? Ensure remarks explain the reason." data-confirm-title="Reject Utilization" data-confirm-label="Reject" data-confirm-tone="danger">
+                            <i class="bi bi-x-lg"></i> Reject Utilization
+                        </button>
+                    </div>
+                </form>
+            @elseif($utilization->status === 'pending')
+                <div class="alert alert-light border small mt-3 mb-0">Awaiting review.</div>
+            @endif
         </x-card>
     </div>
 </div>

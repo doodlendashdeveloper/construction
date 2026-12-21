@@ -81,12 +81,6 @@
             <div class="mb-3 pb-3 border-bottom">
                 <div class="fw-semibold small mb-2">Module Permissions</div>
                 <div class="d-flex flex-wrap gap-2">
-                    <span class="od-badge {{ !empty($user['edit_permission']) ? 'od-badge-success' : 'od-badge-neutral' }}">
-                        Edit: {{ !empty($user['edit_permission']) ? 'Enabled' : 'Disabled' }}
-                    </span>
-                    <span class="od-badge {{ !empty($user['delete_permission']) ? 'od-badge-success' : 'od-badge-neutral' }}">
-                        Delete: {{ !empty($user['delete_permission']) ? 'Enabled' : 'Disabled' }}
-                    </span>
                     @if(!empty($user['is_protected']))
                         <span class="od-badge od-badge-warning">Protected System Account</span>
                     @endif

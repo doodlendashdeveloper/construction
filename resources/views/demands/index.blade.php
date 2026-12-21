@@ -75,7 +75,7 @@
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('demands.show', $demand['id']) }}" class="btn btn-light border">Details</a>
-                                @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+                                @if(auth()->user()->canApproveOperationally())
                                     <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border" title="Edit Demand">
                                         <i class="bi bi-pencil"></i>
                                     </a>

@@ -113,6 +113,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{id}/edit', [DemandController::class, 'edit'])->whereNumber('id')->name('edit');
         Route::put('/{id}', [DemandController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [DemandController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::post('/{id}/review', [DemandController::class, 'review'])->whereNumber('id')->name('review');
         Route::get('/{id}/details', [DemandController::class, 'details'])->whereNumber('id')->name('details');
     });
 
@@ -125,6 +126,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{id}/edit', [UtilizationController::class, 'edit'])->whereNumber('id')->name('edit');
         Route::put('/{id}', [UtilizationController::class, 'update'])->whereNumber('id')->name('update');
         Route::delete('/{id}', [UtilizationController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::post('/{id}/review', [UtilizationController::class, 'review'])->whereNumber('id')->name('review');
     });
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index')->middleware('module.access');

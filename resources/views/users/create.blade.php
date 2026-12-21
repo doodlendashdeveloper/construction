@@ -129,7 +129,7 @@
                 </div>
             </x-card>
 
-            <x-card title="Role & Permissions" subtitle="Define role and edit/delete capabilities." class="mb-3">
+            <x-card title="Role & Permissions" subtitle="Define the user's role. Module access comes from the role." class="mb-3">
                 <div class="mb-3">
                     <label for="user_role" class="form-label required">User's Role</label>
                     <select id="user_role" name="role" class="form-select" required>
@@ -138,24 +138,6 @@
                             <option value="{{ $role }}">{{ $role }}</option>
                         @endforeach
                     </select>
-                </div>
-
-                <div class="border-top pt-3">
-                    <div class="fw-semibold small mb-2">Edit & Delete Permissions</div>
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="perm_edit" name="edit_permission">
-                                <label class="form-check-label small" for="perm_edit">Allow Edit</label>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="perm_delete" name="delete_permission">
-                                <label class="form-check-label small" for="perm_delete">Allow Delete</label>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </x-card>
 

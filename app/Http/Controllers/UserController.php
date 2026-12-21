@@ -77,8 +77,6 @@ class UserController extends Controller
                     'about' => $validated['about'] ?? null,
                     'role' => $validated['role'],
                     'status' => 'active',
-                    'edit_permission' => $request->boolean('edit_permission'),
-                    'delete_permission' => $request->boolean('delete_permission'),
                     'avatar' => MediaStore::avatarDataUri($request->file('img')),
                 ]);
 
@@ -151,7 +149,7 @@ class UserController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($user, $validated, $request): void {
+            DB::transaction(function () use ($user, $validated): void {
                 $user->update([
                     'name' => $validated['name'],
                     'email' => $validated['email'],
@@ -160,8 +158,6 @@ class UserController extends Controller
                     'department' => $validated['department'] ?? null,
                     'role' => $validated['role'],
                     'status' => $validated['status'] ?? $user->status,
-                    'edit_permission' => $request->boolean('edit_permission'),
-                    'delete_permission' => $request->boolean('delete_permission'),
                 ]);
 
                 $user->projects()->sync($validated['project_ids'] ?? []);

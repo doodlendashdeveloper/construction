@@ -114,7 +114,7 @@ class ProjectController extends Controller
             'sites' => ['nullable', 'array'],
             'sites.*.name' => ['nullable', 'string', 'max:190'],
             'sites.*.location' => ['nullable', 'string', 'max:255'],
-            'sites.*.supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'sites.*.supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'sites.*.start_date' => ['nullable', 'date'],
             'sites.*.description' => ['nullable', 'string', 'max:5000'],
         ]);
@@ -173,8 +173,8 @@ class ProjectController extends Controller
         return view('projects.show', [
             'project' => $project,
             'projectSites' => $projectSites,
-            'supervisors' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
-            'siteManagers' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
+            'supervisors' => User::where('role', 'Site Manager')->orderBy('name')->get(['id', 'name', 'role']),
+            'siteManagers' => User::where('role', 'Site Manager')->orderBy('name')->get(['id', 'name', 'role']),
         ]);
     }
 
@@ -193,7 +193,7 @@ class ProjectController extends Controller
         abort_unless($request->user()->canAccessSite($site->id), 403);
 
         $validator = Validator::make($request->all(), [
-            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereIn('role', ['Site Manager', 'Administrator'])],
+            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
         ]);
 
         if ($validator->fails()) {
@@ -232,7 +232,7 @@ class ProjectController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:190'],
             'location' => ['nullable', 'string', 'max:255'],
-            'supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'start_date' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);

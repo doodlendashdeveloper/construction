@@ -13,7 +13,7 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$demand['status']" />
-        @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+        @if(auth()->user()->canApproveOperationally())
             <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border">
                 <i class="bi bi-pencil"></i> Edit
             </a>
@@ -85,12 +85,53 @@
                 <dt class="col-5 text-muted">Payment Mode</dt>
                 <dd class="col-7 mb-0">{{ $demand['payment_mode'] }}</dd>
 
-                <dt class="col-5 text-muted">Approved By</dt>
+                <dt class="col-5 text-muted">Reviewed By</dt>
                 <dd class="col-7 mb-0">{{ $demand['approved_by'] ?? 'Pending' }}</dd>
 
                 <dt class="col-5 text-muted">Description</dt>
                 <dd class="col-7 text-secondary mb-0">{{ $demand['description'] }}</dd>
+
+                @if(!empty($demand->review_remarks))
+                    <dt class="col-5 text-muted">Review Remarks</dt>
+                    <dd class="col-7 text-secondary mb-0">{{ $demand->review_remarks }}</dd>
+                @endif
             </dl>
+
+            @php
+                $canReviewDemand = $demand->status === 'pending'
+                    && auth()->user()->canApproveOperationally()
+                    && auth()->user()->canAccessSite((int) $demand->site_id);
+            @endphp
+
+            @if($canReviewDemand && auth()->id() !== $demand->created_by_user_id)
+                <form action="{{ route('demands.review', $demand->id) }}" method="post" data-loading-form class="mt-3 pt-3 border-top">
+                    @csrf
+                    <input type="hidden" name="decision" value="">
+                    <div class="mb-2">
+                        <label for="demand_approved_amount" class="form-label small">Approved Amount (PKR)</label>
+                        <input id="demand_approved_amount" type="number" step="any" min="0" name="approved_amount" class="form-control form-control-sm tabular-nums" value="{{ old('approved_amount', $demand->amount) }}">
+                        <div class="form-text">Defaults to the full requested amount — lower it for partial approval.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="demand_review_remarks" class="form-label required small">Review Remarks</label>
+                        <textarea id="demand_review_remarks" name="review_remarks" rows="3" class="form-control" maxlength="2000" placeholder="Enter mandatory review remarks..." required>{{ old('review_remarks') }}</textarea>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success btn-sm"
+                            onclick="this.form.querySelector('input[name=decision]').value='approved'"
+                            data-confirm="Approve this demand?" data-confirm-title="Approve Demand" data-confirm-label="Approve" data-confirm-tone="success">
+                            <i class="bi bi-check-lg"></i> Approve Demand
+                        </button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm"
+                            onclick="this.form.querySelector('input[name=decision]').value='rejected'"
+                            data-confirm="Reject this demand? Ensure remarks explain the reason." data-confirm-title="Reject Demand" data-confirm-label="Reject" data-confirm-tone="danger">
+                            <i class="bi bi-x-lg"></i> Reject Demand
+                        </button>
+                    </div>
+                </form>
+            @elseif($demand->status === 'pending')
+                <div class="alert alert-light border small mt-3 mb-0">Awaiting review.</div>
+            @endif
         </x-card>
     </div>
 </div>

@@ -25,6 +25,7 @@ class Utilization extends Model
         'status',
         'approved_by_user_id',
         'approved_at',
+        'review_remarks',
     ];
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MediaAttachment;
 use App\Models\Site;
 use App\Models\SiteStage;
 use App\Models\User;
@@ -21,25 +22,13 @@ function lifecycleUser(string $email): User
     return User::where('email', $email)->firstOrFail();
 }
 
-/**
- * @return array<int, array<string, string>>
- */
-function lifecycleFilePayload(): array
-{
-    return [[
-        'data' => 'data:application/pdf;base64,'.base64_encode('%PDF-1.4 deliverable'),
-        'type' => 'pdf',
-        'name' => 'deliverable.pdf',
-        'mime' => 'application/pdf',
-    ]];
-}
-
 test('phase gate blocks construction stages until earlier phases complete', function (): void {
     $pm = lifecycleUser('asma.noor@odconstruction.local');
     $this->actingAs($pm);
 
-    // Complete the construction predecessors so only the phase gate varies.
-    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring'])
+    // Complete the construction predecessors and the IFC release so only
+    // the phase gate varies.
+    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring', 'ifc'])
         ->update(['status' => 'completed', 'progress' => 100]);
 
     // Re-open BOQ so the Cost Planning gate is no longer satisfied.
@@ -85,8 +74,9 @@ test('stages cannot start until every earlier stage is completed', function (): 
     expect(SiteStage::where('site_id', 1)->where('stage', 'finishing')->value('status'))
         ->toBe('not_started');
 
-    // Complete the remaining construction stages, then finishing may start.
-    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring'])
+    // Complete the remaining earlier stages (IFC release + construction),
+    // then finishing may start.
+    SiteStage::where('site_id', 1)->whereIn('stage', ['mep_services', 'civil_flooring', 'ifc'])
         ->update(['status' => 'completed', 'progress' => 100]);
 
     $this->post(route('stages.update'), [
@@ -110,11 +100,11 @@ test('stages cannot start until every earlier stage is completed', function (): 
     ])->assertRedirect(route('stages.index'));
 });
 
-test('stage requirements demand remarks and file on review transitions', function (): void {
+test('stage requirements demand remarks on review transitions', function (): void {
     $architect = lifecycleUser('usman.t@odconstruction.local');
     $this->actingAs($architect);
 
-    // Missing both remarks and file.
+    // Missing remarks → rejected.
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => '3d_design',
@@ -122,34 +112,20 @@ test('stage requirements demand remarks and file on review transitions', functio
         'progress' => 80,
     ])->assertSessionHas('error');
 
-    // Remarks alone is not enough — the stage requires a file too.
-    $this->post(route('stages.update'), [
-        'site_id' => 1,
-        'stage' => '3d_design',
-        'status' => 'under_review',
-        'progress' => 80,
-        'remarks' => '3D model issued.',
-    ])->assertSessionHas('error');
-
-    // Both satisfied → accepted, and the file lands on the stage record.
+    // Remarks supplied → accepted; the stage lands in awaiting approval.
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => '3d_design',
         'status' => 'under_review',
         'progress' => 80,
         'remarks' => '3D model issued for review.',
-        'deliverables' => lifecycleFilePayload(),
     ])->assertRedirect(route('stages.index'));
 
-    $stage = SiteStage::where('site_id', 1)->where('stage', '3d_design')->firstOrFail();
-
-    $this->assertDatabaseHas('media_attachments', [
-        'site_id' => 1,
-        'site_stage_id' => $stage->id,
-    ]);
+    expect(SiteStage::where('site_id', 1)->where('stage', '3d_design')->value('status'))
+        ->toBe('under_review');
 });
 
-test('stage update does not flash binary deliverables into session old input', function (): void {
+test('legacy deliverable payloads are ignored on stage update', function (): void {
     $architect = lifecycleUser('usman.t@odconstruction.local');
     $this->actingAs($architect);
 
@@ -159,6 +135,7 @@ test('stage update does not flash binary deliverables into session old input', f
         'stage' => '3d_design',
         'status' => 'under_review',
         'progress' => 80,
+        'remarks' => '3D model issued for review.',
         'deliverables' => [[
             'data' => 'data:image/png;base64,'.$payload,
             'type' => 'image',
@@ -167,14 +144,19 @@ test('stage update does not flash binary deliverables into session old input', f
         ]],
     ]);
 
-    $response->assertRedirect();
-    expect(session('_old_input.deliverables'))->toBeNull();
-    expect(session('_old_input.stage'))->toBe('3d_design');
+    $response->assertRedirect(route('stages.index'));
+
+    $stage = SiteStage::where('site_id', 1)->where('stage', '3d_design')->firstOrFail();
+    expect(MediaAttachment::where('site_stage_id', $stage->id)->count())->toBe(0);
 });
 
-test('in_progress transitions do not require deliverables', function (): void {
+test('in_progress transitions do not require remarks', function (): void {
     $pm = lifecycleUser('asma.noor@odconstruction.local');
     $this->actingAs($pm);
+
+    // Construction is gated behind the IFC phase — mark it released first.
+    SiteStage::where('site_id', 1)->where('stage', 'ifc')
+        ->update(['status' => 'completed', 'progress' => 100]);
 
     // Construction sub-stages have no requirements configured.
     $this->post(route('stages.update'), [
@@ -189,14 +171,16 @@ test('site progress rolls up as the average of phase progresses', function (): v
     $admin = lifecycleUser('admin@mail.com');
     $this->actingAs($admin);
 
-    // Site 1 seeded state: design=100, boq=100, construction=(100+60+45+0)/4=51.25,
-    // signage=0, handover=0 → site = round((100+100+51.25+0+0)/5) = 50.
+    // Site 1 seeded state: design=100, boq=100, ifc=100,
+    // construction=(100+60+45+0)/4=51.25, signage=0, handover=0
+    // → site = round((100+100+100+51.25+0+0)/6) = 59.
     $site = Site::findOrFail(1);
+    $site->ensureStages();
     $site->recalculateProgress();
-    expect((int) $site->fresh()->progress)->toBe(50);
+    expect((int) $site->fresh()->progress)->toBe(59);
 
     // Move finishing to 50% → construction phase = (100+60+45+50)/4 = 63.75
-    // → site = round((100+100+63.75+0+0)/5) = 53.
+    // → site = round((100+100+100+63.75+0+0)/6) = 61.
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => 'finishing',
@@ -204,7 +188,7 @@ test('site progress rolls up as the average of phase progresses', function (): v
         'progress' => 50,
     ])->assertRedirect(route('stages.index'));
 
-    expect((int) $site->fresh()->progress)->toBe(53);
+    expect((int) $site->fresh()->progress)->toBe(61);
 });
 
 test('directors and admins can override phase gates', function (): void {
@@ -238,4 +222,14 @@ test('pm approves signage and handover phases', function (): void {
 
     // ...but not design stages.
     expect($pm->canUpdateStage('2d_design'))->toBeFalse();
+});
+
+test('lifecycle includes ifc and as-built stages in sequence', function (): void {
+    $keys = array_keys(SiteStage::configuredStages());
+
+    expect($keys)->toContain('ifc')
+        ->toContain('asbuilt')
+        ->and(array_search('ifc', $keys, true))->toBeGreaterThan(array_search('boq', $keys, true))
+        ->and(array_search('ifc', $keys, true))->toBeLessThan(array_search('dismantling', $keys, true))
+        ->and(array_search('asbuilt', $keys, true))->toBeLessThan(array_search('handover', $keys, true));
 });

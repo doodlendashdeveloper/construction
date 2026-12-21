@@ -17,15 +17,18 @@ class SiteStage extends Model
     /**
      * Default lifecycle: ordered phases, each containing ordered stages.
      * A stage may declare `requires` — info demanded on forward transitions
-     * (under_review/approved/completed): 'remarks' and/or 'file'.
+     * (under_review/approved/completed): currently 'remarks'.
      */
     public const PHASES = [
         ['key' => 'design', 'label' => 'Design & Engineering', 'gate' => false, 'stages' => [
-            ['key' => '2d_design', 'label' => '2D Design', 'requires' => ['file', 'remarks']],
-            ['key' => '3d_design', 'label' => '3D Design', 'requires' => ['file', 'remarks']],
+            ['key' => '2d_design', 'label' => '2D Design', 'requires' => ['remarks']],
+            ['key' => '3d_design', 'label' => '3D Design', 'requires' => ['remarks']],
         ]],
         ['key' => 'boq', 'label' => 'Cost Planning', 'gate' => true, 'stages' => [
-            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)', 'requires' => ['file', 'remarks']],
+            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)', 'requires' => ['remarks']],
+        ]],
+        ['key' => 'ifc', 'label' => 'Issue for Construction', 'gate' => true, 'stages' => [
+            ['key' => 'ifc', 'label' => 'IFC Documentation', 'requires' => ['remarks']],
         ]],
         ['key' => 'construction', 'label' => 'Construction Execution', 'gate' => true, 'stages' => [
             ['key' => 'dismantling', 'label' => 'Dismantling'],
@@ -37,7 +40,8 @@ class SiteStage extends Model
             ['key' => 'signage_branding', 'label' => 'Signage & Branding'],
         ]],
         ['key' => 'handover', 'label' => 'Commissioning & Handover', 'gate' => true, 'stages' => [
-            ['key' => 'handover', 'label' => 'Handover', 'requires' => ['file', 'remarks']],
+            ['key' => 'asbuilt', 'label' => 'As-Built Documentation', 'requires' => ['remarks']],
+            ['key' => 'handover', 'label' => 'Handover', 'requires' => ['remarks']],
         ]],
     ];
 
@@ -204,7 +208,7 @@ class SiteStage extends Model
 
                 $requires = collect($stage['requires'] ?? [])
                     ->map(fn ($r): string => (string) $r)
-                    ->filter(fn (string $r): bool => in_array($r, ['remarks', 'file'], true))
+                    ->filter(fn (string $r): bool => in_array($r, ['remarks'], true))
                     ->unique()->values()->all();
 
                 $stages[] = ['key' => $stageKey, 'label' => $stageLabel, 'requires' => $requires];
@@ -271,7 +275,7 @@ class SiteStage extends Model
 
             return match ($this->status) {
                 'approved' => 'Approved',
-                'under_review' => 'In Review',
+                'under_review' => 'Awaiting Approval',
                 'in_progress' => 'Ongoing',
                 'on_hold' => 'On Hold',
                 'completed' => 'Done',

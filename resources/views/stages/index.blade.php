@@ -86,6 +86,9 @@
                         @if($siteCard['active_count'] > 0)
                             <span class="badge bg-info text-dark">{{ $siteCard['active_count'] }} active</span>
                         @endif
+                        @if(($siteCard['awaiting_count'] ?? 0) > 0)
+                            <span class="badge bg-warning text-dark">{{ $siteCard['awaiting_count'] }} awaiting approval</span>
+                        @endif
                     </h2>
                     <div class="text-muted small">Project: {{ $siteCard['project_name'] }}</div>
                 </div>

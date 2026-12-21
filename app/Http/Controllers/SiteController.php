@@ -157,6 +157,7 @@ class SiteController extends Controller
             'supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'start_date' => ['nullable', 'date'],
             'status' => ['required', 'string', Rule::in(Setting::list('sites.statuses'))],
+            'priority' => ['nullable', 'string', Rule::in(Setting::list('sites.priorities'))],
             'description' => ['nullable', 'string', 'max:5000'],
             'stage_durations' => ['nullable', 'array'],
             'stage_durations.*' => ['nullable', 'integer', 'min:1', 'max:365'],

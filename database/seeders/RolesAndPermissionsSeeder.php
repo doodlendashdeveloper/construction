@@ -40,6 +40,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'stage.design.approve',
         'stage.boq.update',
         'stage.boq.approve',
+        'stage.ifc.update',
+        'stage.ifc.approve',
         'stage.construction.update',
         'stage.construction.approve',
         'stage.signage.update',
@@ -67,6 +69,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'daily-logs.verify',
             'stage.design.update', 'stage.design.approve',
             'stage.boq.update',
+            'stage.ifc.update', 'stage.ifc.approve',
             'stage.construction.update', 'stage.construction.approve',
             'stage.signage.update', 'stage.signage.approve',
             'stage.handover.update', 'stage.handover.approve',
@@ -81,6 +84,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'media.', 'documents.', 'stages.', 'timelines.',
             'management.access', 'sites.view-all', 'daily-logs.verify',
             'stage.boq.update', 'stage.boq.approve',
+            'stage.ifc.update', 'stage.ifc.approve',
         ],
 
         'Project Manager' => [
@@ -99,7 +103,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'Architect' => [
             'projects.', 'sites.', 'daily-logs.', 'media.', 'documents.', 'stages.',
             'media.upload', 'sites.project-scoped',
-            'stage.design.update',
+            'stage.design.update', 'stage.ifc.update',
         ],
 
         'Site Manager' => [

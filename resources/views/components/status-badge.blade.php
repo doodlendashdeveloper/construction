@@ -8,7 +8,7 @@
         'approved' => ['class' => 'od-badge-success', 'label' => 'Approved'],
         'on-track' => ['class' => 'od-badge-success', 'label' => 'On Track'],
         'in-progress' => ['class' => 'od-badge-primary', 'label' => 'In Progress'],
-        'under-review' => ['class' => 'od-badge-info', 'label' => 'Under Review'],
+        'under-review' => ['class' => 'od-badge-warning', 'label' => 'Awaiting Approval'],
         'pending' => ['class' => 'od-badge-warning', 'label' => 'Pending'],
         'on-hold' => ['class' => 'od-badge-warning', 'label' => 'On Hold'],
         'at-risk' => ['class' => 'od-badge-warning', 'label' => 'At Risk'],

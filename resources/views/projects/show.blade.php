@@ -122,7 +122,12 @@
                                     </div>
                                 </td>
                                 <td>{{ $site['manager_name'] }}</td>
-                                <td><span class="od-badge od-badge-neutral">{{ $site['current_stage_label'] }}</span></td>
+                                <td>
+                                    <span class="od-badge od-badge-neutral">{{ $site['current_stage_label'] }}</span>
+                                    @if(($site['priority'] ?? 'normal') !== 'normal')
+                                        <span class="od-badge {{ $site['priority_badge_class'] }}">{{ \Illuminate\Support\Str::headline($site['priority']) }}</span>
+                                    @endif
+                                </td>
                                 <td style="min-width: 120px;">
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="progress flex-grow-1" style="height: 6px;">
@@ -200,6 +205,14 @@
                             <label for="modal_site_start" class="form-label">Commencement Date</label>
                             <input id="modal_site_start" type="date" name="start_date" class="form-control">
                         </div>
+                    </div>
+                    <div class="mb-3 mt-3">
+                        <label for="modal_site_priority" class="form-label">Priority</label>
+                        <select id="modal_site_priority" name="priority" class="form-select">
+                            @foreach(\App\Models\Setting::list('sites.priorities') as $value)
+                                <option value="{{ $value }}" @selected($value === 'normal')>{{ \Illuminate\Support\Str::headline($value) }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="mb-3 mt-3">
                         <label for="modal_site_desc" class="form-label">Description</label>

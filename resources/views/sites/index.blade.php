@@ -73,7 +73,7 @@
                         data-project="{{ strtolower($site['erp_project_code']) }}"
                         data-status="{{ strtolower(str_replace(' ', '-', $site['status'])) }}"
                         data-stage="{{ $site['current_stage_label'] }}"
-                        data-search="{{ $site['code'] }} {{ $site['name'] }} {{ $site['project_name'] }} {{ $site['city'] }} {{ $site['manager_name'] }}">
+                        data-search="{{ $site['code'] }} {{ $site['name'] }} {{ $site['project_name'] }} {{ $site['city'] }} {{ $site['manager_name'] }} {{ $site['priority'] }}">
                         <td data-card="header">
                             @php
                                 $siteInitials = collect(explode(' ', trim($site['name'])))->filter()->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->take(2)->implode('');
@@ -99,7 +99,12 @@
                                 <div class="text-muted" style="font-size: 0.72rem;">Sup: {{ $site['supervisor_name'] }}</div>
                             @endif
                         </td>
-                        <td data-card="pair-a"><span class="od-badge od-badge-neutral">{{ $site['current_stage_label'] }}</span></td>
+                        <td data-card="pair-a">
+                            <span class="od-badge od-badge-neutral">{{ $site['current_stage_label'] }}</span>
+                            @if(($site['priority'] ?? 'normal') !== 'normal')
+                                <span class="od-badge {{ $site['priority_badge_class'] }}">{{ \Illuminate\Support\Str::headline($site['priority']) }}</span>
+                            @endif
+                        </td>
                         <td data-card="progress" data-sort-value="{{ $site['progress'] }}" style="min-width: 140px;">
                             <div class="od-progress-row">
                                 <div class="progress flex-grow-1" style="height: 6px;">

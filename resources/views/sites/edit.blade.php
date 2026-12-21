@@ -54,6 +54,14 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="col-12 col-md-6">
+                        <label for="site_priority" class="form-label">Priority</label>
+                        <select id="site_priority" name="priority" class="form-select" data-od-select2>
+                            @foreach(\App\Models\Setting::list('sites.priorities') as $value)
+                                <option value="{{ $value }}" @selected(old('priority', $site->getRawOriginal('priority') ?? 'normal') === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="col-12">
                         <label for="site_desc" class="form-label">Description</label>
                         <textarea id="site_desc" name="description" rows="3" class="form-control" placeholder="Site scope, access notes, or special conditions...">{{ old('description', $site->getRawOriginal('description')) }}</textarea>

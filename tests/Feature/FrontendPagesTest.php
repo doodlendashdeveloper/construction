@@ -119,7 +119,7 @@ test('administrator can update system settings', function (): void {
                 'label' => 'Build',
                 'gate' => '1',
                 'stages' => [
-                    ['key' => 'build', 'label' => 'Build', 'requires' => ['remarks', 'file']],
+                    ['key' => 'build', 'label' => 'Build', 'requires' => ['remarks']],
                 ],
             ],
         ],
@@ -135,7 +135,7 @@ test('administrator can update system settings', function (): void {
     expect(Setting::get('uploads.max_files'))->toBe(5);
     expect(SiteStage::configuredStages())->toHaveKeys(['design', 'build']);
     expect(SiteStage::configuredPhases())->toHaveCount(2);
-    expect(SiteStage::requirementsForStage('build'))->toBe(['remarks', 'file']);
+    expect(SiteStage::requirementsForStage('build'))->toBe(['remarks']);
 });
 
 test('administrator can reset theme settings to defaults', function (): void {

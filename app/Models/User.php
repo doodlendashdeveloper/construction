@@ -296,7 +296,7 @@ class User extends Authenticatable
      */
     public function canApproveStages(): bool
     {
-        foreach (['design', 'boq', 'construction', 'signage', 'handover', 'custom'] as $phase) {
+        foreach (['design', 'boq', 'ifc', 'construction', 'signage', 'handover', 'custom'] as $phase) {
             if ($this->canAccessPermission("stage.{$phase}.approve")) {
                 return true;
             }

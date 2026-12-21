@@ -116,6 +116,7 @@ class ProjectController extends Controller
             'sites.*.location' => ['nullable', 'string', 'max:255'],
             'sites.*.supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'sites.*.start_date' => ['nullable', 'date'],
+            'sites.*.priority' => ['nullable', 'string', Rule::in(Setting::list('sites.priorities'))],
             'sites.*.description' => ['nullable', 'string', 'max:5000'],
         ]);
 
@@ -234,6 +235,7 @@ class ProjectController extends Controller
             'location' => ['nullable', 'string', 'max:255'],
             'supervisor_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'Site Manager')],
             'start_date' => ['nullable', 'date'],
+            'priority' => ['nullable', 'string', Rule::in(Setting::list('sites.priorities'))],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
 
@@ -264,6 +266,7 @@ class ProjectController extends Controller
             'location' => $siteData['location'] ?? null,
             'supervisor_id' => $siteData['supervisor_id'] ?? null,
             'start_date' => $siteData['start_date'] ?? null,
+            'priority' => $siteData['priority'] ?? 'normal',
             'description' => $siteData['description'] ?? null,
             'city' => $project->city,
             'budget' => $budget,

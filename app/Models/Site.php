@@ -27,6 +27,7 @@ class Site extends Model
         'budget',
         'progress',
         'status',
+        'priority',
         'description',
     ];
 
@@ -116,8 +117,8 @@ class Site extends Model
             } else {
                 $this->stages()
                     ->where('stage', $key)
-                    ->where(fn ($q) => $q->whereNull('phase_key')->orWhere('phase_key', '!=', $meta['phase']))
-                    ->update(['phase_key' => $meta['phase']]);
+                    ->where(fn ($q) => $q->whereNull('phase_key')->orWhere('phase_key', '!=', $meta['phase'])->orWhere('stage_order', '!=', $meta['order']))
+                    ->update(['phase_key' => $meta['phase'], 'stage_order' => $meta['order']]);
             }
         }
 
@@ -240,6 +241,16 @@ class Site extends Model
     protected function budgetFormatted(): Attribute
     {
         return Attribute::get(fn (): string => 'PKR '.number_format((float) $this->budget));
+    }
+
+    protected function priorityBadgeClass(): Attribute
+    {
+        return Attribute::get(fn (): string => match ($this->priority) {
+            'urgent' => 'od-badge-danger',
+            'high' => 'od-badge-warning',
+            'low' => 'od-badge-info',
+            default => 'od-badge-neutral',
+        });
     }
 
     protected function currentStageLabel(): Attribute

@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\MediaAttachment;
 use App\Models\PhaseTimeline;
 use App\Models\Site;
 use App\Models\SiteStage;
 use App\Models\StageHistory;
-use App\Support\MediaStore;
 use App\Support\StageDelayAlert;
-use App\Support\UploadPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 class StageController extends Controller
 {
@@ -49,6 +45,7 @@ class StageController extends Controller
                 'project_name' => $site->project_name,
                 'delay_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => $s->is_overdue)->count(),
                 'active_count' => $site->activeStages()->filter(fn (SiteStage $s): bool => in_array($s->status, ['in_progress', 'under_review', 'approved'], true))->count(),
+                'awaiting_count' => $site->activeStages()->where('status', 'under_review')->count(),
                 'stages' => $site->activeStages()->map(static fn (SiteStage $stage): array => [
                     'stage_id' => $stage->id,
                     'key' => $stage->stage,
@@ -111,11 +108,6 @@ class StageController extends Controller
             'status' => ['required', 'string', 'in:not_started,in_progress,under_review,approved,completed,on_hold'],
             'progress' => ['required', 'integer', 'min:0', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'deliverables' => ['nullable', 'array', 'max:'.UploadPolicy::maxFiles()],
-            'deliverables.*.data' => ['required', 'string', 'max:'.UploadPolicy::maxBase64Length()],
-            'deliverables.*.type' => ['required', 'string', Rule::in([...UploadPolicy::types(), 'document'])],
-            'deliverables.*.name' => ['nullable', 'string', 'max:255'],
-            'deliverables.*.mime' => ['nullable', 'string', 'max:100'],
         ]);
 
         if ($validator->fails()) {
@@ -159,7 +151,7 @@ class StageController extends Controller
             }
         }
 
-        // Stage requirements: remarks/file demanded when a stage moves into
+        // Stage requirements: remarks demanded when a stage moves into
         // review or beyond (in_progress stays lightweight).
         if (in_array($validated['status'], self::REVIEW_STATUSES, true)) {
             $missing = $this->missingRequirements($validated);
@@ -169,56 +161,14 @@ class StageController extends Controller
             }
         }
 
-        // Deliverable payloads can reach tens of MB; raise limits like MediaStore does.
-        if (($validated['deliverables'] ?? []) !== []) {
-            MediaStore::prepareConnection();
-        }
-
         try {
             $stage = $site->stages()->where('stage', $validated['stage'])->firstOrFail();
 
             $isDelayAlert = false;
             $delayDays = 0;
-            $deliverableNames = [];
-            $failedDeliverables = 0;
 
-            DB::transaction(function () use ($stage, $validated, $request, $site, &$isDelayAlert, &$delayDays, &$deliverableNames, &$failedDeliverables): void {
+            DB::transaction(function () use ($stage, $validated, $request, &$isDelayAlert, &$delayDays): void {
                 $remarks = $validated['remarks'] ?? null;
-
-                foreach (($validated['deliverables'] ?? []) as $file) {
-                    $payload = MediaStore::process(
-                        (string) ($file['data'] ?? ''),
-                        (string) ($file['type'] ?? 'pdf'),
-                        isset($file['name']) ? (string) $file['name'] : null,
-                    );
-
-                    if ($payload === null) {
-                        $failedDeliverables++;
-
-                        continue;
-                    }
-
-                    MediaAttachment::create([
-                        'site_id' => $site->id,
-                        'site_stage_id' => $stage->id,
-                        'user_id' => $request->user()->id,
-                        ...$payload,
-                    ]);
-                    $deliverableNames[] = $payload['filename'];
-                }
-
-                // A required file that could not be decoded/processed must not
-                // silently satisfy the requirement — roll the update back.
-                $submitted = ($validated['deliverables'] ?? []) !== [];
-                $requiresFile = in_array('file', SiteStage::requirementsForStage((string) $validated['stage']), true);
-
-                if ($submitted && $deliverableNames === [] && $requiresFile) {
-                    throw new \RuntimeException('The uploaded file could not be processed. Try a PDF, image, video, or standard document format.');
-                }
-
-                if ($deliverableNames !== []) {
-                    $remarks = trim(($remarks ? $remarks.' ' : '').'Attachments: '.implode(', ', $deliverableNames));
-                }
 
                 $updateData = [
                     'status' => $validated['status'],
@@ -289,9 +239,6 @@ class StageController extends Controller
             if ($isDelayAlert) {
                 $message .= " WARNING: Stage is {$delayDays} days overdue. Please acknowledge the delay.";
             }
-            if ($failedDeliverables > 0) {
-                $message .= " Note: {$failedDeliverables} file(s) could not be processed and were not attached.";
-            }
 
             return redirect()
                 ->route('stages.index')
@@ -308,7 +255,7 @@ class StageController extends Controller
     private const FORWARD_STATUSES = ['in_progress', 'under_review', 'approved', 'completed'];
 
     /**
-     * Statuses that demand the stage's configured deliverables (remarks/file).
+     * Statuses that demand the stage's configured requirements (remarks).
      */
     private const REVIEW_STATUSES = ['under_review', 'approved', 'completed'];
 
@@ -387,15 +334,11 @@ class StageController extends Controller
             $missing[] = 'remarks';
         }
 
-        if (in_array('file', $requires, true) && ($validated['deliverables'] ?? []) === []) {
-            $missing[] = 'a file attachment';
-        }
-
         return $missing;
     }
 
     /**
-     * Preserve ordinary form fields without flashing binary deliverable payloads.
+     * Form input preserved on validation/flow errors.
      *
      * @return array<string, mixed>
      */

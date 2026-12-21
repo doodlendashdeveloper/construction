@@ -53,7 +53,7 @@ class SettingController extends Controller
             'stage_phases.*.stages.*.key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
             'stage_phases.*.stages.*.label' => ['nullable', 'string', 'max:120'],
             'stage_phases.*.stages.*.requires' => ['nullable', 'array', 'max:5'],
-            'stage_phases.*.stages.*.requires.*' => ['string', 'in:remarks,file'],
+            'stage_phases.*.stages.*.requires.*' => ['string', 'in:remarks'],
         ]);
 
         $s = $validated['settings'];
@@ -101,6 +101,7 @@ class SettingController extends Controller
             'projects.departments' => 'project_departments',
             'projects.statuses' => 'project_statuses',
             'sites.statuses' => 'site_statuses',
+            'sites.priorities' => 'site_priorities',
         ] as $settingKey => $field) {
             $items = collect(preg_split('/\r\n|\r|\n/', (string) ($s[$field] ?? '')))
                 ->map(fn (string $line): string => trim($line))
@@ -138,7 +139,7 @@ class SettingController extends Controller
                             'label' => $stageLabel,
                             'requires' => array_values(array_intersect(
                                 (array) ($stage['requires'] ?? []),
-                                ['remarks', 'file'],
+                                ['remarks'],
                             )),
                         ];
                     })

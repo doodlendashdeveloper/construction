@@ -6,6 +6,7 @@ use App\Models\MediaAttachment;
 use App\Models\Project;
 use App\Models\Site;
 use App\Models\SiteRequest;
+use App\Models\SiteStage;
 use App\Models\User;
 use App\Models\Utilization;
 use Database\Seeders\AdminUserSeeder;
@@ -24,21 +25,6 @@ beforeEach(function (): void {
 function roleUser(string $email): User
 {
     return User::where('email', $email)->firstOrFail();
-}
-
-/**
- * Minimal valid deliverables payload for stages that require a file.
- *
- * @return array<int, array<string, string>>
- */
-function stageFilePayload(): array
-{
-    return [[
-        'data' => 'data:application/pdf;base64,'.base64_encode('%PDF-1.4 stage submission'),
-        'type' => 'pdf',
-        'name' => 'submission.pdf',
-        'mime' => 'application/pdf',
-    ]];
 }
 
 test('site manager dashboard is role-scoped', function (): void {
@@ -296,14 +282,13 @@ test('architect can update design stages but not approve them', function (): voi
     $this->actingAs($architect);
 
     // Architect submits 2D design for review on assigned site 1
-    // (design stages require remarks + a file deliverable on review)
+    // (design stages require remarks on review)
     $this->post(route('stages.update'), [
         'site_id' => 1,
         'stage' => '2d_design',
         'status' => 'under_review',
         'progress' => 90,
         'remarks' => '2D floor plans issued for review.',
-        'deliverables' => stageFilePayload(),
     ])->assertRedirect(route('stages.index'));
 
     // Architect cannot approve their own submission
@@ -313,7 +298,6 @@ test('architect can update design stages but not approve them', function (): voi
         'status' => 'approved',
         'progress' => 100,
         'remarks' => 'Attempted self-approval.',
-        'deliverables' => stageFilePayload(),
     ])->assertSessionHas('error');
 
     // Architect cannot touch BOQ or construction stages
@@ -343,7 +327,6 @@ test('project director approves design stages and sees all sites', function (): 
         'status' => 'approved',
         'progress' => 100,
         'remarks' => 'Design approved for construction.',
-        'deliverables' => stageFilePayload(),
     ])->assertRedirect(route('stages.index'));
 
     // Director cannot approve BOQ — that is the HOD's role
@@ -383,7 +366,6 @@ test('hod approves boq stage but not operational records', function (): void {
         'status' => 'approved',
         'progress' => 100,
         'remarks' => 'BOQ rates verified.',
-        'deliverables' => stageFilePayload(),
     ])->assertRedirect(route('stages.index'));
 
     // HOD cannot approve design stages (Director's job)
@@ -422,6 +404,13 @@ test('hod approves boq stage but not operational records', function (): void {
 test('project manager runs construction stage and approves completion', function (): void {
     $pm = roleUser('asma.noor@odconstruction.local'); // seeded PM assigned to projects 1 & 2
     $this->actingAs($pm);
+
+    // IFC release sits between BOQ and construction — mark it done so the
+    // construction phase gate is satisfied (PM has no IFC stage permission).
+    $site = Site::findOrFail(1);
+    $site->ensureStages();
+    SiteStage::where('site_id', 1)->where('stage', 'ifc')
+        ->update(['status' => 'completed', 'progress' => 100]);
 
     // Stages must start in sequence — finishing is locked while earlier
     // construction stages (mep_services, civil_flooring) are incomplete.
@@ -846,4 +835,27 @@ test('impersonation is blocked for non-admin roles and suspended targets', funct
         ->assertRedirect(route('users.index'));
 
     $this->assertAuthenticatedAs($admin);
+});
+
+test('site priority is validated and saved on site update', function (): void {
+    $director = roleUser('sana.iqbal@odconstruction.local');
+    $site = Site::findOrFail(1);
+
+    $this->actingAs($director)
+        ->put(route('sites.update', $site->id), [
+            'name' => $site->name,
+            'status' => $site->status,
+            'priority' => 'urgent',
+        ])
+        ->assertRedirect(route('sites.show', $site->id));
+
+    expect($site->fresh()->priority)->toBe('urgent');
+
+    $this->actingAs($director)
+        ->put(route('sites.update', $site->id), [
+            'name' => $site->name,
+            'status' => $site->status,
+            'priority' => 'critical',
+        ])
+        ->assertSessionHasErrors('priority');
 });

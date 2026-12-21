@@ -92,6 +92,9 @@
                 <dt class="col-5 text-muted">Commenced</dt>
                 <dd class="col-7 mb-0">{{ $site['start_date'] ?? '—' }}</dd>
 
+                <dt class="col-5 text-muted">Priority</dt>
+                <dd class="col-7 mb-0"><span class="od-badge {{ $site['priority_badge_class'] }}">{{ \Illuminate\Support\Str::headline($site['priority'] ?? 'normal') }}</span></dd>
+
                 <dt class="col-5 text-muted">Assigned Crew</dt>
                 <dd class="col-7 mb-0">{{ $site['assigned_users_count'] }} authorized personnel</dd>
 

@@ -56,6 +56,7 @@ class Setting extends Model
         'projects.departments' => ['government', 'semi-government', 'private'],
         'projects.statuses' => ['planned', 'active', 'on-hold', 'completed', 'cancelled'],
         'sites.statuses' => ['planned', 'active', 'on-hold', 'completed', 'cancelled'],
+        'sites.priorities' => ['low', 'normal', 'high', 'urgent'],
 
         'notifications.email_alerts' => true,
         'notifications.pending_approval_alerts' => true,

@@ -297,10 +297,6 @@
                                                         <input type="checkbox" class="form-check-input" id="req_remarks_{{ $phaseIndex }}_{{ $stageIndex }}" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][requires][]" value="remarks" {{ in_array('remarks', $stage['requires'] ?? [], true) ? 'checked' : '' }}>
                                                         <label class="form-check-label" for="req_remarks_{{ $phaseIndex }}_{{ $stageIndex }}">Remarks</label>
                                                     </div>
-                                                    <div class="form-check">
-                                                        <input type="checkbox" class="form-check-input" id="req_file_{{ $phaseIndex }}_{{ $stageIndex }}" name="stage_phases[{{ $phaseIndex }}][stages][{{ $stageIndex }}][requires][]" value="file" {{ in_array('file', $stage['requires'] ?? [], true) ? 'checked' : '' }}>
-                                                        <label class="form-check-label" for="req_file_{{ $phaseIndex }}_{{ $stageIndex }}">File</label>
-                                                    </div>
                                                 </div>
                                                 <div class="col-1 text-end">
                                                     <button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest('.stage-row').remove()"><i class="bi bi-trash"></i></button>
@@ -314,7 +310,7 @@
                         </div>
                         <button type="button" class="btn btn-sm btn-primary" id="addPhaseBtn"><i class="bi bi-plus-lg"></i> Add Phase</button>
                         <div class="form-text mt-2">
-                            Keys identify stages in the database — keep existing keys unchanged for stages already in use. Renaming a label is safe; changing a key creates a new stage going forward. Required fields (Remarks/File) are enforced when a stage moves to Under Review, Approved, or Completed.
+                            Keys identify stages in the database — keep existing keys unchanged for stages already in use. Renaming a label is safe; changing a key creates a new stage going forward. Required fields (Remarks) are enforced when a stage moves to Awaiting Approval, Approved, or Completed.
                         </div>
                     </x-card>
                 </div>
@@ -349,9 +345,13 @@
                                 <label for="set_proj_statuses" class="form-label">Project Statuses</label>
                                 <textarea id="set_proj_statuses" name="settings[project_statuses]" class="form-control font-mono-code" rows="6">{{ old('settings.project_statuses', implode("\n", $cfg['projects.statuses'] ?? [])) }}</textarea>
                             </div>
-                            <div class="col-12">
+                            <div class="col-12 col-md-6">
                                 <label for="set_site_statuses" class="form-label">Site Statuses</label>
-                                <textarea id="set_site_statuses" name="settings[site_statuses]" class="form-control font-mono-code" rows="3">{{ old('settings.site_statuses', implode("\n", $cfg['sites.statuses'] ?? [])) }}</textarea>
+                                <textarea id="set_site_statuses" name="settings[site_statuses]" class="form-control font-mono-code" rows="6">{{ old('settings.site_statuses', implode("\n", $cfg['sites.statuses'] ?? [])) }}</textarea>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="set_site_prios" class="form-label">Site Priority Levels</label>
+                                <textarea id="set_site_prios" name="settings[site_priorities]" class="form-control font-mono-code" rows="6">{{ old('settings.site_priorities', implode("\n", $cfg['sites.priorities'] ?? [])) }}</textarea>
                             </div>
                         </div>
                     </x-card>
@@ -725,7 +725,6 @@
             '<div class="col-3"><input type="text" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][key]" class="form-control font-mono-code" placeholder="stage_key" maxlength="60"></div>' +
             '<div class="col-3 d-flex gap-3" style="font-size: 0.8rem;">' +
                 '<div class="form-check"><input type="checkbox" class="form-check-input" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][requires][]" value="remarks"><label class="form-check-label">Remarks</label></div>' +
-                '<div class="form-check"><input type="checkbox" class="form-check-input" name="stage_phases[' + phaseIndex + '][stages][' + stageIndex + '][requires][]" value="file"><label class="form-check-label">File</label></div>' +
             '</div>' +
             '<div class="col-1 text-end"><button type="button" class="btn btn-sm btn-light border text-danger" onclick="this.closest(\'.stage-row\').remove()"><i class="bi bi-trash"></i></button></div>' +
         '</div>';

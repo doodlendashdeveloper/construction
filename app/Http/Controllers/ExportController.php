@@ -11,8 +11,10 @@ use App\Models\SiteRequest;
 use App\Models\SiteStage;
 use App\Models\User;
 use App\Models\Utilization;
+use App\Support\DailyReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
@@ -22,7 +24,7 @@ class ExportController extends Controller
      */
     public function csv(Request $request, string $type): StreamedResponse
     {
-        [$headers, $rows, $filename] = $this->dataset($type, $request->user());
+        [$headers, $rows, $filename] = $this->dataset($type, $request->user(), $request);
 
         return response()->streamDownload(function () use ($headers, $rows): void {
             $out = fopen('php://output', 'w');
@@ -75,7 +77,7 @@ class ExportController extends Controller
     /**
      * @return array{0: array<int, string>, 1: array<int, array<int, mixed>>, 2: string}
      */
-    private function dataset(string $type, User $user): array
+    private function dataset(string $type, User $user, Request $request): array
     {
         $siteIds = $user->seesAllSites() ? null : ($user->visibleSites()->modelKeys() ?: [0]);
         $projectIds = $user->seesAllSites() ? null : ($user->visibleProjectIds() ?: [0]);
@@ -178,7 +180,49 @@ class ExportController extends Controller
                     ])->all(),
                 'stage-progress',
             ],
+            'daily-report' => self::dailyReportDataset($user, $request),
             default => abort(404),
         };
+    }
+
+    /**
+     * Site-wise rows of the consolidated daily report for CSV export.
+     *
+     * @return array{0: array<int, string>, 1: array<int, array<int, mixed>>, 2: string}
+     */
+    private function dailyReportDataset(User $user, Request $request): array
+    {
+        $date = rescue(
+            fn () => Carbon::parse((string) $request->query('date', now()->toDateString())),
+            now(),
+            false,
+        );
+
+        $report = DailyReport::build(
+            $user,
+            $date,
+            $request->integer('project_id') ?: null,
+            $request->integer('site_id') ?: null,
+            $request->query('status'),
+        );
+
+        return [
+            ['Site', 'Site Code', 'Project', 'Manager', 'Report Status', 'Work Summary', 'Workers', 'Stage Changes', 'Photos', 'Requests', 'Demands', 'Site Progress %'],
+            $report['siteRows']->map(fn (array $row): array => [
+                $row['site']->name,
+                $row['site']->code,
+                $row['project']?->name,
+                $row['manager'],
+                $row['report_status'],
+                $row['work_summary'],
+                $row['worker_count'],
+                $row['stage_changes']->map(fn (array $c): string => "{$c['stage']}: {$c['from']}%->{$c['to']}%")->implode(' | '),
+                $row['photo_count'],
+                $row['request_count'],
+                $row['demand_count'],
+                $row['site_progress'],
+            ])->all(),
+            'daily-report-'.$date->format('Y-m-d'),
+        ];
     }
 }

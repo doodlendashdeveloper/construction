@@ -200,18 +200,18 @@ class ConstructionDataSeeder extends Seeder
     private function stagesAndHistory(array $sites, User $tariq, User $hod): void
     {
         // States follow configured stage order:
-        // 2d_design, 3d_design, boq, ifc, dismantling, mep_services,
-        // civil_flooring, finishing, signage_branding, asbuilt, handover
+        // asbuilt, 2d_design, 3d_design, ifc, boq, dismantling, mep_services,
+        // civil_flooring, finishing, signage_branding, handover
         // Missing trailing entries default to not_started.
         $matrix = [
-            [$sites[0], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 60], ['in_progress', 45], ['not_started', 0]]],
-            [$sites[1], [['completed', 100], ['completed', 100], ['in_progress', 48], ['not_started', 0]]],
-            [$sites[2], [['completed', 100], ['in_progress', 22], ['not_started', 0], ['not_started', 0]]],
+            [$sites[0], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 60], ['in_progress', 45], ['not_started', 0]]],
+            [$sites[1], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 48]]],
+            [$sites[2], [['completed', 100], ['completed', 100], ['in_progress', 22]]],
             [$sites[3], array_fill(0, count(SiteStage::configuredStages()), ['completed', 100])],
-            [$sites[4], [['in_progress', 35], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
-            [$sites[5], [['in_progress', 15], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
-            [$sites[6], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 55], ['not_started', 0]]],
-            [$sites[7], [['in_progress', 5], ['not_started', 0], ['not_started', 0], ['not_started', 0]]],
+            [$sites[4], [['completed', 100], ['in_progress', 35]]],
+            [$sites[5], [['completed', 100], ['in_progress', 15]]],
+            [$sites[6], [['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['completed', 100], ['in_progress', 55]]],
+            [$sites[7], [['completed', 100], ['in_progress', 5]]],
         ];
 
         foreach ($matrix as [$site, $stageStates]) {

@@ -21,14 +21,15 @@ class SiteStage extends Model
      */
     public const PHASES = [
         ['key' => 'design', 'label' => 'Design & Engineering', 'gate' => false, 'stages' => [
+            ['key' => 'asbuilt', 'label' => 'As-Built Documentation', 'requires' => ['remarks']],
             ['key' => '2d_design', 'label' => '2D Design', 'requires' => ['remarks']],
             ['key' => '3d_design', 'label' => '3D Design', 'requires' => ['remarks']],
         ]],
-        ['key' => 'boq', 'label' => 'Cost Planning', 'gate' => true, 'stages' => [
-            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)', 'requires' => ['remarks']],
-        ]],
         ['key' => 'ifc', 'label' => 'Issue for Construction', 'gate' => true, 'stages' => [
             ['key' => 'ifc', 'label' => 'IFC Documentation', 'requires' => ['remarks']],
+        ]],
+        ['key' => 'boq', 'label' => 'Cost Planning', 'gate' => true, 'stages' => [
+            ['key' => 'boq', 'label' => 'Bill of Quantities (BOQ)', 'requires' => ['remarks']],
         ]],
         ['key' => 'construction', 'label' => 'Construction Execution', 'gate' => true, 'stages' => [
             ['key' => 'dismantling', 'label' => 'Dismantling'],
@@ -40,7 +41,6 @@ class SiteStage extends Model
             ['key' => 'signage_branding', 'label' => 'Signage & Branding'],
         ]],
         ['key' => 'handover', 'label' => 'Commissioning & Handover', 'gate' => true, 'stages' => [
-            ['key' => 'asbuilt', 'label' => 'As-Built Documentation', 'requires' => ['remarks']],
             ['key' => 'handover', 'label' => 'Handover', 'requires' => ['remarks']],
         ]],
     ];

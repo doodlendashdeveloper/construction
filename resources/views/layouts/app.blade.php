@@ -309,6 +309,12 @@
                         <span>Operational Reports</span>
                     </a>
                 @endif
+                @if($navCan('reports.daily') || $navCan('reports.'))
+                    <a href="{{ route('reports.daily') }}" class="od-nav-link {{ request()->routeIs('reports.daily*') ? 'active' : '' }}" data-tone="teal" title="Daily Site Report">
+                        <span class="od-nav-icon"><i class="bi bi-calendar-check"></i></span>
+                        <span>Daily Report</span>
+                    </a>
+                @endif
                 @if($navCan('reports.progress'))
                     <a href="{{ route('reports.progress') }}" class="od-nav-link {{ request()->routeIs('reports.progress') ? 'active' : '' }}" data-tone="green" title="Stage Progress Report">
                         <span class="od-nav-icon"><i class="bi bi-graph-up-arrow"></i></span>

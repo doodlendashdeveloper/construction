@@ -5,6 +5,7 @@ use App\Http\Controllers\Access\RoleController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DailyLogController;
+use App\Http\Controllers\DailyReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemandController;
 use App\Http\Controllers\DocumentController;
@@ -131,9 +132,11 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index')->middleware('module.access');
     Route::get('/reports/progress', [ReportController::class, 'progress'])->name('reports.progress')->middleware('module.access');
+    Route::get('/reports/daily', [DailyReportController::class, 'index'])->name('reports.daily')->middleware('module.access');
+    Route::get('/reports/daily/pdf', [DailyReportController::class, 'pdf'])->name('reports.daily.pdf')->middleware('module.access');
     Route::get('/reports/pdf', [ExportController::class, 'pdf'])->name('reports.pdf')->middleware('module.access');
     Route::get('/export/{type}', [ExportController::class, 'csv'])
-        ->whereIn('type', ['daily-logs', 'demands', 'utilizations', 'requests', 'timelines', 'sites', 'projects', 'progress'])
+        ->whereIn('type', ['daily-logs', 'daily-report', 'demands', 'utilizations', 'requests', 'timelines', 'sites', 'projects', 'progress'])
         ->name('export.csv')->middleware('module.access');
 
     Route::prefix('approvals')->name('approvals.')->middleware('module.access')->group(function (): void {

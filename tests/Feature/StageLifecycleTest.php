@@ -229,7 +229,9 @@ test('lifecycle includes ifc and as-built stages in sequence', function (): void
 
     expect($keys)->toContain('ifc')
         ->toContain('asbuilt')
-        ->and(array_search('ifc', $keys, true))->toBeGreaterThan(array_search('boq', $keys, true))
+        ->and(array_search('asbuilt', $keys, true))->toBeLessThan(array_search('2d_design', $keys, true))
+        ->and(array_search('ifc', $keys, true))->toBeGreaterThan(array_search('3d_design', $keys, true))
+        ->and(array_search('ifc', $keys, true))->toBeLessThan(array_search('boq', $keys, true))
         ->and(array_search('ifc', $keys, true))->toBeLessThan(array_search('dismantling', $keys, true))
         ->and(array_search('asbuilt', $keys, true))->toBeLessThan(array_search('handover', $keys, true));
 });

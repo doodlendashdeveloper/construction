@@ -204,7 +204,7 @@ class Site extends Model
         $city = $this->city ?: $this->project?->city;
         $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) $city), 0, 3)) ?: 'SITE';
 
-        return '-'.$prefix.'-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT);
+        return $prefix.'-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT);
     }
 
     protected function projectName(): Attribute

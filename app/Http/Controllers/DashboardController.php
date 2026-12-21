@@ -55,7 +55,7 @@ class DashboardController extends Controller
             $roleFocus = [
                 'kind' => 'director',
                 'projects' => $user->visibleProjects()->count(),
-                'pending_design_reviews' => SiteStage::whereIn('stage', ['2d_design', '3d_design'])
+                'pending_design_reviews' => SiteStage::whereIn('stage', ['asbuilt', '2d_design', '3d_design'])
                     ->where('status', 'under_review')->count(),
                 'pending_boq' => SiteStage::where('stage', 'boq')
                     ->whereIn('status', ['in_progress', 'under_review'])->count(),

@@ -269,7 +269,7 @@ test('project creation accepts empty fields and stores project with sites', func
     $this->assertDatabaseHas('projects', ['name' => 'Test Civic Tower']);
 
     $site = Site::where('name', 'Test Site A')->firstOrFail();
-    expect($site->code)->toStartWith('SITE-LAH-');
+    expect($site->code)->toStartWith('LAH-');
 });
 
 test('site request store validates required fields and creates request', function (): void {

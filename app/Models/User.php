@@ -436,7 +436,7 @@ class User extends Authenticatable
      */
     public function assignErpUserId(): void
     {
-        $this->erp_user_id = 'ERP-USR-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT);
+        $this->erp_user_id = 'USR-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT);
         $this->save();
     }
 

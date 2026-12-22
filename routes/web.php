@@ -196,7 +196,7 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::get('/fresh-migrations', function () {
-        Artisan::call('migrate:fresh', ['--force' => true]);
+        Artisan::call('migrate:fresh', ['--seed' => true]);
 
         return nl2br(Artisan::output());
     });

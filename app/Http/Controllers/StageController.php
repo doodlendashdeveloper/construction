@@ -260,6 +260,81 @@ class StageController extends Controller
     }
 
     /**
+     * Remarks-only stage update: the caller supplies remarks plus an action;
+     * the resulting status and progress are derived from the stage's current
+     * state so the lifecycle stays consistent for every role.
+     */
+    public function quickUpdate(Request $request): View|RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'site_id' => ['required', 'integer', 'exists:sites,id'],
+            'stage' => ['required', 'string', 'in:'.implode(',', array_keys(SiteStage::configuredStages()))],
+            'action' => ['required', 'string', 'in:start,progress,submit,approve,return'],
+            'remarks' => ['required', 'string', 'max:2000'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+        $user = $request->user();
+        $site = Site::findOrFail($validated['site_id']);
+        $site->ensureStages();
+        $stage = $site->stages()->where('stage', $validated['stage'])->firstOrFail();
+
+        $status = (string) $stage->status;
+        $progress = (int) $stage->progress;
+        $action = $validated['action'];
+
+        $permitted = in_array($action, ['approve', 'return'], true)
+            ? $user->canApproveStage($stage->stage)
+            : $user->canUpdateStage($stage->stage);
+
+        if (! $permitted) {
+            return back()->with('error', in_array($action, ['approve', 'return'], true)
+                ? 'Your role cannot approve this stage.'
+                : 'Your role cannot update this stage.');
+        }
+
+        if ($action === 'progress' && $status === 'in_progress' && $progress >= 90) {
+            return back()->with('error', "{$stage->label} is already at {$progress}% — submit it for approval instead.");
+        }
+
+        $target = match ($action) {
+            'start' => in_array($status, ['not_started', 'on_hold'], true)
+                ? ['status' => 'in_progress', 'progress' => max($progress, 10)]
+                : null,
+            'progress' => $status === 'in_progress'
+                ? ['status' => 'in_progress', 'progress' => min($progress + 20, 90)]
+                : null,
+            'submit' => $status === 'in_progress'
+                ? ['status' => 'under_review', 'progress' => 100]
+                : null,
+            'approve' => in_array($status, ['under_review', 'approved'], true)
+                ? ['status' => 'completed', 'progress' => 100]
+                : null,
+            'return' => $status === 'under_review'
+                ? ['status' => 'in_progress', 'progress' => $progress]
+                : null,
+            default => null,
+        };
+
+        if ($target === null) {
+            $label = ucwords(str_replace('_', ' ', $status));
+
+            return back()->with('error', "This action is not available while {$stage->label} is {$label}.");
+        }
+
+        $request->merge([
+            'status' => $target['status'],
+            'progress' => $target['progress'],
+        ]);
+
+        return $this->update($request);
+    }
+
+    /**
      * Statuses that move a stage forward and therefore trigger phase gates
      * and per-stage information requirements.
      */

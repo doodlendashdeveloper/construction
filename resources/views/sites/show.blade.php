@@ -62,7 +62,7 @@
         :site-id="$site->id"
         :site-code="$site->code"
         :site-name="$site->name"
-        update-modal-id="siteProgressModal"
+        quick-modal-id="siteQuickModal"
         delay-modal-id="siteDelayAckModal"
     />
 </x-card>
@@ -364,5 +364,6 @@
 @endphp
 
 <x-progress-update-modal :sites="$progressSites" :fixed-site-id="$site->id" modal-id="siteProgressModal" />
+<x-stage-quick-modal modal-id="siteQuickModal" />
 <x-delay-acknowledge-modal modal-id="siteDelayAckModal" />
 @endsection

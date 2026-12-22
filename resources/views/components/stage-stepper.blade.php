@@ -3,7 +3,7 @@
     'siteId' => null,
     'siteCode' => '',
     'siteName' => '',
-    'updateModalId' => null,
+    'quickModalId' => null,
     'delayModalId' => 'acknowledgeDelayModal',
 ])
 
@@ -86,17 +86,45 @@
                         @endif
                     </div>
                 @endif
-                <div class="d-flex gap-1 mt-2">
-                    @if($updateModalId && $siteId && ($stage['sequence_locked'] ?? false))
+                @php
+                    $qs = $stage['status'] ?? 'not_started';
+                    $canUpdate = (bool) ($stage['can_update'] ?? true);
+                    $canApprove = (bool) ($stage['can_approve'] ?? false);
+                    $isSequenceLocked = ($stage['sequence_locked'] ?? false)
+                        && in_array($qs, ['not_started', 'on_hold'], true);
+
+                    // Contextual one-click actions — remarks are the only input;
+                    // the server derives status and progress automatically.
+                    $quickActions = [];
+                    if (! $isSequenceLocked) {
+                        if (in_array($qs, ['not_started', 'on_hold'], true) && $canUpdate) {
+                            $quickActions[] = ['action' => 'start', 'label' => 'Start', 'icon' => 'bi-play-fill', 'btn' => 'btn-primary', 'hint' => 'Start work — auto 10%'];
+                        } elseif ($qs === 'in_progress' && $canUpdate) {
+                            $quickActions[] = ['action' => 'progress', 'label' => 'Progress', 'icon' => 'bi-graph-up-arrow', 'btn' => 'btn-outline-primary', 'hint' => 'Log progress — auto +20%'];
+                            $quickActions[] = ['action' => 'submit', 'label' => 'Submit', 'icon' => 'bi-send', 'btn' => 'btn-primary', 'hint' => 'Submit for approval — auto 100%'];
+                        } elseif ($qs === 'under_review' && $canApprove) {
+                            $quickActions[] = ['action' => 'approve', 'label' => 'Approve', 'icon' => 'bi-check-lg', 'btn' => 'btn-success', 'hint' => 'Approve & complete — auto 100%'];
+                            $quickActions[] = ['action' => 'return', 'label' => 'Return', 'icon' => 'bi-arrow-counterclockwise', 'btn' => 'btn-outline-danger', 'hint' => 'Return for rework'];
+                        } elseif ($qs === 'approved' && $canApprove) {
+                            $quickActions[] = ['action' => 'approve', 'label' => 'Complete', 'icon' => 'bi-check2-all', 'btn' => 'btn-success', 'hint' => 'Mark completed — auto 100%'];
+                        }
+                    }
+                @endphp
+                <div class="d-flex gap-1 mt-2 flex-wrap">
+                    @foreach($quickActions as $qa)
+                        <button type="button" class="btn btn-sm {{ $qa['btn'] }} flex-grow-1"
+                            @if($quickModalId) data-bs-toggle="modal" data-bs-target="#{{ $quickModalId }}" @endif
+                            title="{{ $qa['hint'] }}"
+                            data-quick-site-id="{{ $siteId }}" data-quick-site-label="{{ $siteCode }} — {{ $siteName }}"
+                            data-quick-stage-key="{{ $stage['key'] ?? '' }}" data-quick-stage-label="{{ $stage['label'] }}"
+                            data-quick-action="{{ $qa['action'] }}" data-quick-action-label="{{ $qa['label'] }}">
+                            <i class="bi {{ $qa['icon'] }}"></i> {{ $qa['label'] }}
+                        </button>
+                    @endforeach
+                    @if($siteId && $isSequenceLocked)
                         <span class="btn btn-sm btn-outline-secondary flex-grow-1 disabled" title="Complete the previous stage first">
                             <i class="bi bi-lock"></i> Locked
                         </span>
-                    @elseif($updateModalId && $siteId && (($stage['can_update'] ?? true) || ($stage['can_approve'] ?? false)))
-                        <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
-                            data-bs-toggle="modal" data-bs-target="#{{ $updateModalId }}"
-                            data-site-id="{{ $siteId }}" data-site-label="{{ $siteCode }} — {{ $siteName }}" data-stage-key="{{ $stage['key'] ?? '' }}">
-                            <i class="bi bi-pencil-square"></i> Update
-                        </button>
                     @endif
                     @if($isOverdue && !empty($stage['stage_id']))
                         <button type="button" class="btn btn-sm btn-outline-danger flex-grow-1"

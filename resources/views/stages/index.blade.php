@@ -106,7 +106,7 @@
                         :site-id="$siteCard['site_id']"
                         :site-code="$siteCard['site_code']"
                         :site-name="$siteCard['site_name']"
-                        update-modal-id="stageProgressModal"
+                        quick-modal-id="stageQuickModal"
                         delay-modal-id="stageDelayAckModal"
                     />
                 </div>
@@ -226,6 +226,7 @@
 </x-card>
 
 <x-progress-update-modal :sites="$progressSites" modal-id="stageProgressModal" />
+<x-stage-quick-modal modal-id="stageQuickModal" />
 <x-delay-acknowledge-modal modal-id="stageDelayAckModal" />
 @endsection
 

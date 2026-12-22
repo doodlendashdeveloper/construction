@@ -82,6 +82,7 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('stages')->name('stages.')->middleware('module.access')->group(function (): void {
         Route::get('/', [StageController::class, 'index'])->name('index');
         Route::post('/update', [StageController::class, 'update'])->name('update');
+        Route::post('/quick', [StageController::class, 'quickUpdate'])->name('quick');
         Route::post('/{id}/acknowledge-delay', [StageController::class, 'acknowledgeDelay'])->whereNumber('id')->name('acknowledge-delay');
     });
 

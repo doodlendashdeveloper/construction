@@ -150,7 +150,7 @@ class UserController extends Controller
 
         try {
             DB::transaction(function () use ($user, $validated): void {
-                $user->update([
+                $data = [
                     'name' => $validated['name'],
                     'email' => $validated['email'],
                     'phone' => $validated['phone'] ?? null,
@@ -158,7 +158,13 @@ class UserController extends Controller
                     'department' => $validated['department'] ?? null,
                     'role' => $validated['role'],
                     'status' => $validated['status'] ?? $user->status,
-                ]);
+                ];
+
+                if (! empty($validated['password'])) {
+                    $data['password'] = $validated['password'];
+                }
+
+                $user->update($data);
 
                 $user->projects()->sync($validated['project_ids'] ?? []);
                 $user->authorizedSites()->sync($validated['site_ids'] ?? []);
@@ -275,6 +281,7 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ] : [
             'name' => ['required', 'string', 'max:120'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
 
         $rules += [

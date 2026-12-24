@@ -172,5 +172,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
 - Rerun a test after each change to it.
 - Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
+- If tests fail with `could not find driver (Connection: sqlite...)`, `pdo_sqlite` is not enabled in the active PHP CLI. Either enable `extension=pdo_sqlite` in `php.ini` or run Pest with the extension loaded, e.g. `php -d extension=pdo_sqlite vendor/bin/pest ...`.
 
 </laravel-boost-guidelines>

@@ -13,6 +13,7 @@ use App\Models\Utilization;
 use Database\Seeders\AdminUserSeeder;
 use Database\Seeders\ConstructionDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
@@ -242,6 +243,53 @@ test('user edit and delete enforce protected and self-account safeguards', funct
     $this->delete(route('users.destroy', $bilal->id))
         ->assertRedirect(route('users.index'))
         ->assertSessionHas('success');
+});
+
+test('admin can reset another user password via user update', function (): void {
+    $tariq = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+
+    $this->put(route('users.update', $tariq->id), [
+        'name' => $tariq->name,
+        'email' => $tariq->email,
+        'role' => $tariq->role,
+        'status' => $tariq->status,
+        'password' => 'NewSecurePass123',
+        'password_confirmation' => 'NewSecurePass123',
+    ])->assertRedirect(route('users.index'))
+        ->assertSessionHas('success');
+
+    $this->assertTrue(Hash::check('NewSecurePass123', $tariq->fresh()->password));
+});
+
+test('blank password keeps existing user password unchanged', function (): void {
+    $tariq = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $originalHash = $tariq->password;
+
+    $this->put(route('users.update', $tariq->id), [
+        'name' => $tariq->name,
+        'email' => $tariq->email,
+        'role' => $tariq->role,
+        'status' => $tariq->status,
+    ])->assertRedirect(route('users.index'))
+        ->assertSessionHas('success');
+
+    $this->assertSame($originalHash, $tariq->fresh()->password);
+});
+
+test('user password confirmation must match when resetting password', function (): void {
+    $tariq = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $originalHash = $tariq->password;
+
+    $this->put(route('users.update', $tariq->id), [
+        'name' => $tariq->name,
+        'email' => $tariq->email,
+        'role' => $tariq->role,
+        'status' => $tariq->status,
+        'password' => 'NewSecurePass123',
+        'password_confirmation' => 'DifferentPass456',
+    ])->assertSessionHasErrors('password');
+
+    $this->assertSame($originalHash, $tariq->fresh()->password);
 });
 
 test('project creation accepts empty fields and stores project with sites', function (): void {

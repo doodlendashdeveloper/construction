@@ -32,7 +32,7 @@
                     <span class="font-mono-code small text-muted">{{ $user['erp_user_id'] }}</span>
                 </div>
 
-                <div class="row g-3">
+                <div class="row g-3 mb-3">
                     <div class="col-12 col-md-6">
                         <label for="edit_name" class="form-label required">Full Name</label>
                         <input id="edit_name"
@@ -87,6 +87,38 @@
                                name="department"
                                class="form-control"
                                value="{{ old('department', $user['department'] ?? '') }}">
+                    </div>
+                </div>
+
+                <div class="od-form-section">
+                    <h3>Security</h3>
+                    <span class="text-muted small">Leave blank to keep the current password.</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="edit_password" class="form-label">New Password</label>
+                        <input id="edit_password"
+                               type="password"
+                               name="password"
+                               class="form-control @error('password') is-invalid @enderror"
+                               minlength="8"
+                               placeholder="Minimum 8 characters"
+                               autocomplete="new-password">
+                        @error('password')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="edit_password_confirmation" class="form-label">Confirm New Password</label>
+                        <input id="edit_password_confirmation"
+                               type="password"
+                               name="password_confirmation"
+                               class="form-control"
+                               minlength="8"
+                               placeholder="Re-enter new password"
+                               autocomplete="new-password">
                     </div>
                 </div>
             </x-card>

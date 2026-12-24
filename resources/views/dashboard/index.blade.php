@@ -429,7 +429,7 @@
             label="Total Projects"
             :value="$stats['total_projects'] ?? 0"
             icon="bi-folder2-open"
-            tone="primary"
+            tone="red"
         >
             <x-slot:meta>
                 <span class="text-success fw-semibold">{{ $stats['active_sites'] ?? 0 }} active sites</span>
@@ -441,7 +441,7 @@
             label="Overall Progress"
             :value="($stats['avg_completion'] ?? 0) . '%'"
             icon="bi-speedometer2"
-            tone="success"
+            tone="ocean"
         >
             <x-slot:meta>
                 Across active construction phases
@@ -453,7 +453,7 @@
             label="Pending Stages"
             :value="$stats['pending_stages'] ?? 0"
             icon="bi-arrow-repeat"
-            tone="info"
+            tone="yellow"
         >
             <x-slot:meta>
                 In progress or under review
@@ -465,7 +465,7 @@
             label="Completed Stages"
             :value="$stats['completed_stages'] ?? 0"
             icon="bi-check2-circle"
-            tone="success"
+            tone=""
         >
             <x-slot:meta>
                 Across all sites
@@ -481,7 +481,7 @@
             label="Approved Portfolio Budget"
             :value="$stats['budget_formatted'] ?? 'PKR 0'"
             icon="bi-wallet2"
-            tone="cyan"
+            tone="gray"
         >
             <x-slot:meta>
                 Spent: <span class="fw-semibold">{{ $stats['expense_formatted'] ?? 'PKR 0' }}</span>
@@ -493,7 +493,7 @@
             label="Active Demands"
             :value="$stats['demands_total_formatted'] ?? 'PKR 0'"
             icon="bi-receipt-cutoff"
-            tone="purple"
+            tone="ocean"
         >
             <x-slot:meta>
                 {{ $stats['demands_count'] ?? 0 }} demands · <span class="fw-semibold text-warning">{{ $stats['pending_demands'] ?? 0 }} pending</span>
@@ -505,7 +505,7 @@
             label="Verified Utilizations"
             :value="$stats['utilizations_total_formatted'] ?? 'PKR 0'"
             icon="bi-clipboard2-check"
-            tone="green"
+            tone="yellow"
         >
             <x-slot:meta>
                 <span class="fw-semibold text-success">{{ $stats['utilization_rate'] ?? 0 }}%</span> of approved demand funds

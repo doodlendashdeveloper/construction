@@ -6,13 +6,13 @@
     'meta' => null,
 ])
 
-<div {{ $attributes->merge(['class' => 'od-stat-card tone-' . $tone]) }}>
+<div {{ $attributes->merge(['class' => 'od-stat-card' . ($tone ? ' tone-' . $tone : '')]) }}>
     <div class="d-flex align-items-start justify-content-between gap-3">
         <div class="min-w-0">
             <div class="od-stat-label">{{ $label }}</div>
             <div class="od-stat-value tabular-nums">{{ $value }}</div>
         </div>
-        <span class="od-stat-icon tone-{{ $tone }}">
+        <span class="od-stat-icon {{ $tone ? 'tone-' . $tone : '' }}">
             <i class="bi {{ $icon }}"></i>
         </span>
     </div>

@@ -989,6 +989,10 @@ body {
 .od-stat-card.tone-blue { --od-stat-tone: #2563eb; background: linear-gradient(135deg, #3b82f6, #06b6d4); }
 .od-stat-card.tone-violet { --od-stat-tone: #7c3aed; background: linear-gradient(135deg, #8b5cf6, #a855f7); }
 .od-stat-card.tone-orange { --od-stat-tone: #ea580c; background: linear-gradient(135deg, #f97316, #f59e0b); }
+.od-stat-card.tone-red { --od-stat-tone: #F25F5C; background: linear-gradient(135deg, #F25F5C, #e55a57); }
+.od-stat-card.tone-ocean { --od-stat-tone: #247BA0; background: linear-gradient(135deg, #247BA0, #1f6a8b); }
+.od-stat-card.tone-yellow { --od-stat-tone: #FAE03C; background: linear-gradient(135deg, #FAE03C, #e6d536); }
+.od-stat-card.tone-gray { --od-stat-tone: #E0E0E0; background: linear-gradient(135deg, #E0E0E0, #d5d5d5); }
 
 .od-stat-card[class*="tone-"]::before {
     background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 68%);
@@ -1043,6 +1047,10 @@ body {
 .od-stat-icon.tone-blue { background: linear-gradient(135deg, #3b82f6, #06b6d4); color: #ffffff; border: none; }
 .od-stat-icon.tone-violet { background: linear-gradient(135deg, #8b5cf6, #a855f7); color: #ffffff; border: none; }
 .od-stat-icon.tone-orange { background: linear-gradient(135deg, #f97316, #f59e0b); color: #ffffff; border: none; }
+.od-stat-icon.tone-red { background: linear-gradient(135deg, #F25F5C, #e55a57); color: #ffffff; border: none; }
+.od-stat-icon.tone-ocean { background: linear-gradient(135deg, #247BA0, #1f6a8b); color: #ffffff; border: none; }
+.od-stat-icon.tone-yellow { background: linear-gradient(135deg, #FAE03C, #e6d536); color: #ffffff; border: none; }
+.od-stat-icon.tone-gray { background: linear-gradient(135deg, #E0E0E0, #d5d5d5); color: #4a4a4a; border: none; }
 
 .od-stat-card .od-stat-icon {
     background: #ffffff;
